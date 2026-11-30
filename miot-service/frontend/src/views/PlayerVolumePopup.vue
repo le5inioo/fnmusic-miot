@@ -2,13 +2,34 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { navigation } from '../runtime';
 import SlButton from '../ui/SlButton.vue';
+import SlIcon from '../ui/SlIcon.vue';
 import SlSlider from '../ui/SlSlider.vue';
 
-const props = defineProps<{ modelValue: number; popupId: string; disabled?: boolean }>();
+const props = defineProps<{
+  modelValue: number;
+  popupId: string;
+  disabled?: boolean;
+}>();
 const emit = defineEmits<{ change: [number] }>();
 
 const anchor = ref<HTMLElement | null>(null);
+const trigger = ref<HTMLElement | null>(null);
 const popupStyle = ref<Record<string, string>>({});
+
+/** 点按滑块时，注入层会给冒泡路径上的 .sl-button 加 pt-pressed 类，表现为
+ *  触发按钮上一块灰底。点滑块时主动清掉这些状态。 */
+function clearTriggerState(): void {
+  const btn = trigger.value;
+  if (!btn) return;
+  try { btn.blur(); } catch (e) { /* ignore */ }
+  btn.classList.remove('pt-pressed');
+  // 注入层的 pt-pressed 用 document capture 监听，会在本处理器之后重新加类；
+  // 下一帧再清一次，确保点按滑块后按钮不带按压态。
+  requestAnimationFrame(() => {
+    try { btn.blur(); } catch (e) { /* ignore */ }
+    btn.classList.remove('pt-pressed');
+  });
+}
 
 function clampVolume(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
@@ -107,6 +128,13 @@ function toggle(): void {
   navigation.playerPopup = open.value ? '' : props.popupId;
 }
 
+/** 触发按钮改成非 button 的 div（绕开 WebView 原生按压灰底）后，
+ *  手动保留 disabled 语义与键盘可达。 */
+function triggerToggle(): void {
+  if (props.disabled) return;
+  toggle();
+}
+
 function update(value: number): void {
   localVolume.value = clampVolume(value);
 }
@@ -139,7 +167,21 @@ function toggleMute(): void {
 
 <template>
   <div ref="anchor" class="player-popup-anchor" @click.stop>
-    <SlButton variant="icon" :icon="icon" player-icon class="player-tool-button" title="音量" :disabled="disabled" @click="toggle" />
+    <div
+      ref="trigger"
+      class="volume-trigger-nonbutton"
+      :class="{ 'pt-volume-active': open, 'volume-trigger-disabled': disabled }"
+      role="button"
+      tabindex="0"
+      title="音量"
+      aria-label="音量"
+      :aria-disabled="disabled ? 'true' : undefined"
+      @click="triggerToggle"
+      @keydown.enter="triggerToggle"
+      @keydown.space.prevent="triggerToggle"
+    >
+      <SlIcon :name="icon" :size="20" player-icon />
+    </div>
     <template v-if="open">
       <div class="player-popup-dismiss" aria-label="关闭音量面板" @click="navigation.playerPopup = ''"></div>
       <div class="player-volume-popup" :style="popupStyle" aria-label="音量控制">
@@ -152,7 +194,7 @@ function toggleMute(): void {
           :disabled="disabled || localVolume >= 100"
           @click="adjustVolume(5)"
         />
-        <div class="player-volume-slider-shell">
+        <div class="player-volume-slider-shell" @pointerdown="clearTriggerState">
           <SlSlider
             class="player-volume-slider"
             :model-value="localVolume"

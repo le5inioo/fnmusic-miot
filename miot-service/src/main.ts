@@ -35,8 +35,8 @@ import { registerVoiceCommandHandlers } from './handlers/voice_command';
 import { registerIndexingHandlers } from './handlers/indexing';
 import { registerMemoryHandlers } from './handlers/memory';
 import { registerLyricHandlers } from './handlers/lyric';
+import { registerCoverSearchHandlers } from './handlers/cover_search';
 import { registerGroupHandlers } from './handlers/group';
-import { registerSearchProviderComm } from './handlers/search_registry';
 import { setHostBaseUrl } from './utils/http';
 import { setDebugLog } from './utils/debug';
 import { initStatusStream, handleStatusWebSocket, WS_STATUS_PATH } from './ws/status-stream';
@@ -168,10 +168,8 @@ async function onInit(): Promise<void> {
   registerIndexingHandlers(router, indexingManager);
   registerMemoryHandlers(router, memoryService, configManager);
   registerLyricHandlers(router);
+  registerCoverSearchHandlers(router);
   registerGroupHandlers(router, configManager, playlistManagerMap);
-
-  // 注册「搜索源候选」的插件间通信入口（其他插件经 comm 自注册）
-  registerSearchProviderComm(configManager);
 
   // 自动登录 + 启动后台服务（异步，不阻塞插件初始化）
   authService.autoLoginAll().catch(e => {

@@ -333,6 +333,7 @@ interface Song {
   bit_rate: number;
   sample_rate: number;
   is_live: boolean;
+  is_online?: boolean;  // 扩展注入的在线音源
   cache_hash: string;
 }
 
@@ -1042,11 +1043,11 @@ export class PlaylistManager {
    * 获取播放状态
    */
   getStatus(): PlayerStatus {
-    let currentSong: { id: number; title: string; artist: string; cover_url?: string; lyric_url?: string } | undefined;
+    let currentSong: { id: number; title: string; artist: string; cover_url?: string; lyric_url?: string; is_online?: boolean } | undefined;
     let duration = 0;
     if (this.currentIndex >= 0 && this.currentIndex < this.songs.length) {
       const song = this.songs[this.currentIndex];
-      currentSong = { id: song.id, title: song.title, artist: song.artist, cover_url: song.cover_url, lyric_url: song.lyric_url };
+      currentSong = { id: song.id, title: song.title, artist: song.artist, cover_url: song.cover_url, lyric_url: song.lyric_url, is_online: song.is_online };
       duration = song.duration;
     }
 

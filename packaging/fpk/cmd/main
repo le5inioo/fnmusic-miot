@@ -11,7 +11,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 case "${1:-}" in
     start)
         [ -n "${MIOT_REPO_DIR}" ] || fnmusic_miot_fail "应用文件缺失，请卸载后重新安装"
-        [ -f "${MIOT_REPO_DIR}/.env" ] || fnmusic_miot_fail "尚未完成安装配置（.env 缺失），请卸载后重新安装"
+        [ -f "${MIOT_ENV_FILE}" ] || fnmusic_miot_fail "尚未完成安装配置（${MIOT_ENV_FILE} 缺失），请卸载后重新安装"
 
         NODE_BIN="$(fnmusic_miot_find_node)"
         if [ -z "${NODE_BIN}" ]; then

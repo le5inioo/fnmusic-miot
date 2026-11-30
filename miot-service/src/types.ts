@@ -134,27 +134,6 @@ export interface DeviceGroup {
 /** 搜歌优先级策略 */
 export type SearchPriority = 'parallel' | 'local_first' | 'external_first';
 
-/** 单个外部搜索源 */
-export interface ExternalSearchSource {
-  id: string;        // 插件源用 provider id（如 'subsonic'），自定义源用 'src_<ts>_<rand>'
-  name: string;      // 显示名
-  url: string;       // 完整 http(s) URL 或 '/' 开头相对路径（走宿主 loopback 调其他插件）
-  token?: string;    // 可选认证，空则回落插件 token
-  enabled: boolean;  // 单源启用开关
-}
-
-/**
- * 其他插件通过 songloft.comm 注册进来的「搜索源候选」。
- * entryPath 一律以宿主注入的可信 from 为准，绝不取自 payload（防伪造）。
- * 落盘后与 config handler 里的内置 knownProviders 合并去重，供配置页下拉选择。
- */
-export interface SearchProviderRegistration {
-  entryPath: string;   // 提供方插件 entryPath（= 可信 from）
-  name: string;        // 显示名
-  searchPath: string;  // 搜索子路径，默认 '/api/search/topone'
-  icon?: string;       // 可选图标
-}
-
 /** 插件全局配置 */
 export interface PluginConfig {
   version: string;
@@ -169,15 +148,6 @@ export interface PluginConfig {
   radio_force_mp3: boolean; // 电台转码：部分音箱无法解码 AAC/HE-AAC 或不支持 HLS 电台，开启后电台流服务端实时转码为 MP3
   volume_normalize: boolean; // 音量均衡：启用 EBU R128 loudnorm 滤镜统一歌曲音量（songloft-org/songloft#315）
   song_transition_offset: number; // 切歌偏移（秒）：负数提前切歌，正数推后切歌（songloft-org/songloft#315）
-  external_search_enabled: boolean; // 是否启用外部搜索（全局总开关）
-  /** @deprecated 迁移到 external_search_sources[0]，仅读取用于兼容 */
-  external_search_url: string;      // 外部搜索 API 地址
-  /** @deprecated 迁移到 external_search_sources[0]，仅读取用于兼容 */
-  external_search_token: string;    // 外部搜索 Token 认证
-  external_search_sources: ExternalSearchSource[]; // 外部搜索源列表，数组顺序即优先级
-  external_search_playlist_id: string; // 外部搜索导入后追加到的歌单 ID，空串表示不追加
-  external_search_timeout: number;     // 外部搜索超时（秒），默认 6
-  external_search_no_import: boolean;   // 不入库直接播放：命中直链型结果时直接把原始 URL 推给音箱，不写入曲库（临时链接友好）
   fnmusic_local_search_enabled: boolean;   // 飞牛音乐本地搜索：允许命中飞牛本地曲库（is_online=false）
   fnmusic_online_search_enabled: boolean;  // 飞牛音乐外部搜索：允许命中 ext 注入的联网音源（is_online=true）
   search_priority: SearchPriority;     // 搜歌优先级策略
@@ -185,6 +155,7 @@ export interface PluginConfig {
   music_api_model_enabled?: string[];  // 显式启用 Music API 的型号（让默认清单外的新型号也能走 Music API）
   indicator_light_enabled?: boolean;
   default_cover_id?: string;
+  default_cover_url?: string; // 自定义兜底封面的预览图 URL（仅设置页展示，音箱仍按 default_cover_id 取封面）
   touchscreen_lyrics_enabled?: boolean; // 触屏歌词：逐首匹配云端曲库以在触屏音箱显示歌词
   interrupt_tts_hint_enabled: boolean;
   interrupt_tts_hint_text: string;
@@ -372,7 +343,7 @@ export interface PlayerStatus {
   playlist_id: number;
   playlist_name?: string;
   current_index: number;
-  current_song?: { id: number; title: string; artist: string; cover_url?: string; lyric_url?: string };
+  current_song?: { id: number; title: string; artist: string; cover_url?: string; lyric_url?: string; is_online?: boolean };
   position: number;
   duration: number;
   is_playing: boolean;

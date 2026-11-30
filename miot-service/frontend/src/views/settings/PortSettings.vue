@@ -218,7 +218,7 @@ onMounted(loadConfig);
             class="port-suggest-btn"
             variant="tonal"
             label="自动填充"
-            icon="auto_awesome"
+            icon="auto_fix_high"
             :disabled="loading || saving || suggestBusy"
             @click="suggestPorts"
           />
@@ -289,7 +289,10 @@ onMounted(loadConfig);
   color: var(--md-on-primary);
   border-color: var(--md-primary);
 }
-.guide-actions { margin-top: 2px; padding: 0 8px; justify-content: flex-start; }
+/* 引导按钮靠卡片右下角，底部/右侧留出与标题一致的 18px，避免与卡片下边缘线重合 */
+.guide-actions { margin-top: 6px; padding: 0 18px 16px; justify-content: flex-end; }
+/* 与「保存并应用」一致：8px 圆角（默认 filled 是全圆角药丸形，form-body 内才被改成 8px） */
+.guide-actions :deep(.sl-button-filled) { border-radius: 8px; }
 .field-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .field-help { font-size: 12px; color: var(--md-on-surface-variant, #666); margin: 8px 0 0; line-height: 1.5; }
 .field-error { font-size: 13px; color: #d32f2f; margin: 8px 0 0; }

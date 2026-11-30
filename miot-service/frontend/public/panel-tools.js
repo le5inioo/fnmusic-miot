@@ -52,30 +52,19 @@
   /* 定制连接图标（160x160 透明 PNG，内嵌避免额外静态文件） */
   var CONN_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyZpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNi1jMTM4IDc5LjE1OTgyNCwgMjAxNi8wOS8xNC0wMTowOTowMSAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTcgKFdpbmRvd3MpIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOkVFNTBBQjQyREQwMDExRjE5OEUxODczQUVEQkYxQ0JCIiB4bXBNTTpEb2N1bWVudElEPSJ4bXAuZGlkOkVFNTBBQjQzREQwMDExRjE5OEUxODczQUVEQkYxQ0JCIj4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6RUU1MEFCNDBERDAwMTFGMTk4RTE4NzNBRURCRjFDQkIiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6RUU1MEFCNDFERDAwMTFGMTk4RTE4NzNBRURCRjFDQkIiLz4gPC9yZGY6RGVzY3JpcHRpb24+IDwvcmRmOlJERj4gPC94OnhtcG1ldGE+IDw/eHBhY2tldCBlbmQ9InIiPz5wJoLPAAAJMklEQVR42uyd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';
 
-  /* 状态灯行前的音箱图标：与设置页「设备」项 SlIcon name="speaker" 同款字形，
-     轮廓从 miot-ui-icons.otf 的码点 0xe32d 精确提取（24x24）。
+  /* 状态灯行前的音箱图标：Lucide Icons 的 speaker（MIT 开源），
+     与设置页「设备」项 SlIcon name="speaker" 同款字形。
      用 currentColor 填充，颜色随主题跟随 --md-on-surface，与菜单下方四个图标一致。
      菜单按钮（三点那个）仍用 CONN_PNG，不受影响。 */
-  var SPEAKER_PATHS = 'M17 22H7Q6.18 22 5.59 21.41Q5 20.82 5 20V4'
-    + 'Q5 3.17 5.59 2.59Q6.18 2 7 2H17Q17.82 2 18.41 2.59'
-    + 'Q19 3.17 19 4V20Q19 20.82 18.41 21.41Q17.82 22 17 22Z'
-    + 'M17 20V4H7V20Z'
-    + 'M12 9Q12.83 9 13.41 8.41Q14 7.82 14 7Q14 6.18 13.41 5.59'
-    + 'Q12.83 5 12 5Q11.18 5 10.59 5.59Q10 6.18 10 7'
-    + 'Q10 7.82 10.59 8.41Q11.18 9 12 9Z'
-    + 'M12 19Q13.65 19 14.82 17.82Q16 16.65 16 15Q16 13.35 14.82 12.18'
-    + 'Q13.65 11 12 11Q10.35 11 9.18 12.18Q8 13.35 8 15'
-    + 'Q8 16.65 9.18 17.82Q10.35 19 12 19Z'
-    + 'M12 17Q11.18 17 10.59 16.41Q10 15.82 10 15Q10 14.17 10.59 13.59'
-    + 'Q11.18 13 12 13Q12.83 13 13.41 13.59Q14 14.17 14 15'
-    + 'Q14 15.82 13.41 16.41Q12.83 17 12 17Z';
+  var SPEAKER_PATHS = '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 6h.01"/><circle cx="12" cy="14" r="4"/><path d="M12 14h.01"/>';
 
   /* ------------------------------------------------------------------ 样式 */
   var CSS = [
     ':root { --pt-red:#d92d20; --pt-blue:#2563eb; --pt-green:#12805c;',
-    '  --pt-idle:#8a8f98; --pt-bar-bg:#f8f8fc; }',
+    '  --pt-idle:#8a8f98; --pt-bar-bg:#f8f8fc; --pt-fold-bg:#f2f2f2; }',
     ':root[data-theme="dark"] { --pt-red:#ff9d95; --pt-blue:#8ab4f8;',
-    '  --pt-green:#7ee2b8; --pt-idle:#9aa0a6; --pt-bar-bg:var(--md-surface); }',
+    '  --pt-green:#7ee2b8; --pt-idle:#9aa0a6; --pt-bar-bg:var(--md-surface);',
+    '  --pt-fold-bg:#26262b; }',
 
     /* 底部横条 = 展开页 ambient 在「屏幕最底部同高」的一段切片。
        关键：渐变层的 background-size 固定为整个视口高、position 贴底，
@@ -135,7 +124,7 @@
     '.pt-conn img { width:20px; height:20px; display:block; object-fit:contain;',
     '  pointer-events:none; }',
     '.pt-conn svg { width:20px; height:20px; display:block; pointer-events:none;',
-    '  fill:currentColor; }',
+    '  fill:none; }',
     /* 定制图标的图形重心偏下（两根短竖条中心约在 70% 高度），圆点随之下移 */
     '.pt-dot-sm { position:relative; top:4px;',
     '  width:7px; height:7px; border-radius:50%; flex:none;',
@@ -228,6 +217,12 @@
     '  .player-bar-standard-desk .player-bar-left,',
     '  .player-bar-standard-desk .player-bar-tools,',
     '  .player-bar-standard-desk .player-bar-center-controls { align-items:center !important; }',
+    '}',
+
+    /* 电脑端隐藏底部播放横条的歌词图标按钮（手机端保留）。该按钮点击进全屏
+       播放器看歌词；桌面档只需去掉横条上的这个图标入口，不影响其它功能。 */
+    '@media (min-width:720px) {',
+    '  .player-lyrics-button { display:none !important; }',
     '}',
 
     /* 手机端主播放键：底板正圆（桌面档本来就是 50%，不受影响） */
@@ -485,51 +480,136 @@
     '.pt-search-head { position:sticky; top:0; z-index:1; padding:10px 14px;',
     '  font-size:12px; color:var(--md-on-surface-variant);',
     '  background:inherit; border-bottom:1px solid var(--md-outline-variant); }',
+    /* 加载/空态等纯文字提示不能用 .pt-search-head：桌面端它被改成 7 列 grid 表头，
+       纯文本会落进 40px 首列被挤成竖排。这里用独立块级样式。 */
+    '.pt-search-loading { padding:14px; text-align:center;',
+    '  color:var(--md-on-surface-variant);',
+    '  border-bottom:1px solid var(--md-outline-variant); }',
     '.pt-search-row { display:flex; align-items:center; gap:9px;',
     '  padding:9px 14px; cursor:pointer; outline:none;',
     '  border-bottom:1px solid var(--md-outline-variant); }',
     '.pt-search-row:last-child { border-bottom:0; }',
-    /* 在线结果行 hover/焦点：与本地歌曲行一致，统一用 secondary-container。 */
+    /* 斑马纹：与播放器列表一致，奇数行浅紫底；hover/焦点高亮覆盖它。 */
+    '.pt-search-row.pt-row-odd { background:var(--md-song-row-odd-bg); }',
     '.pt-search-row:hover, .pt-search-row:focus {',
     '  background:var(--md-secondary-container); }',
+    '.pt-search-row .pt-s-num { flex:none; min-width:20px; text-align:right;',
+    '  font-variant-numeric:tabular-nums; color:var(--md-on-surface-variant); }',
+    '.pt-search-row .pt-s-cover { flex:none; width:30px; height:30px;',
+    '  border-radius:6px; display:block; object-fit:cover;',
+    '  background:var(--md-surface-container-highest); }',
     '.pt-search-row .pt-s-title { flex:1 1 auto; min-width:0;',
     '  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }',
     '.pt-search-row .pt-s-artist { flex:0 1 34%; min-width:0;',
     '  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;',
     '  color:var(--md-on-surface-variant); }',
+    /* 专辑列：手机端不显示（播放器手机端同样隐藏），桌面端 grid 里展开 */
+    '.pt-search-row .pt-s-album { display:none; min-width:0;',
+    '  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;',
+    '  color:var(--md-on-surface-variant); }',
     '.pt-search-row .pt-s-dur { flex:none; font-variant-numeric:tabular-nums;',
     '  color:var(--md-on-surface-variant); }',
-    '.pt-search-online { flex:none; font-size:10px; padding:1px 5px;',
-    '  border-radius:6px; background:var(--md-primary-container, #e9e0ff);',
-    '  color:var(--md-on-primary-container, #4b3f8f); }',
+    /* 操作列：播放/删除图标，与播放器列表一致平时淡显、hover 该行时完全显现。
+       桌面 grid 下占第 7 列，手机 flex 下靠右；图标按钮不撑破行布局。 */
+    '.pt-search-row .pt-s-action { flex:none; display:flex; align-items:center;',
+    '  justify-content:flex-end; gap:2px; opacity:.12; transition:opacity .15s ease; }',
+    '.pt-search-row:hover .pt-s-action, .pt-search-row:focus-within .pt-s-action { opacity:1; }',
+    '.pt-s-action-btn { display:inline-flex; align-items:center; justify-content:center;',
+    '  width:30px; height:30px; padding:0; border:0; border-radius:50%; cursor:pointer;',
+    '  background:transparent; color:inherit; }',
+    '.pt-s-action-btn svg { width:18px; height:18px; display:block; }',
+    '.pt-s-action-btn:hover { background:var(--md-secondary-container); }',
+    '.pt-s-action-btn.pt-s-del { color:var(--md-error); }',
+    '.pt-search-online { display:inline-flex; align-items:center; vertical-align:middle;',
+    '  margin-right:4px; color:#1d9e75; }',
+    '.pt-search-online svg { width:14px; height:14px; display:block; }',
     '.pt-search-empty { padding:20px 14px; text-align:center;',
     '  color:var(--md-on-surface-variant); }',
+    '.pt-search-empty a.pt-ext-link { color:var(--md-primary);',
+    '  text-decoration:underline; cursor:pointer; }',
+    /* 删除确认弹窗：复用宿主 .dialog-* 全局样式，仅抬高层级盖住搜索面板。 */
+    '.dialog-overlay.pt-del-dialog { z-index:400 !important; }',
+    /* 本地结果默认只显示前 10 条，其余折叠；点展开按钮切 .pt-expanded 显示 */
+    '.pt-search-row.pt-local-fold { display:none; }',
+    '.pt-search-panel.pt-expanded .pt-local-fold { display:flex; }',
+    '.pt-fold-toggle { padding:9px 14px; text-align:center; cursor:pointer;',
+    '  color:var(--md-primary); font-size:12px;',
+    /* 中性浅灰（与表格分割线区分开）。上边线沿用上一行的 border-bottom，
+       这里只补下边线，避免按钮上下各一条变成双线；线色/粗细与其他行一致。 */
+    '  background:var(--pt-fold-bg);',
+    '  border-bottom:1px solid var(--md-outline-variant); }',
+    '.pt-fold-toggle:hover, .pt-fold-toggle:focus { background:var(--md-secondary-container); }',
     '.miot-page.pt-searching .song-list { opacity:.35; pointer-events:none; }',
-    /* 电脑端：在线结果内联到本地列表下方（普通文档流），上边缘紧贴本地结果下边缘、
-       用直角边框（圆角上缘会被本地列表盖住）。左右边线去掉，只保留上下横向边线与
-       行间分割线，与本地结果列表连成一体。并预留滚动条槽位，避免面板显示/隐藏时
-       页面宽度变化导致左右跳动。搜索时列表容器收缩到内容高度，面板才能紧跟本地结果。 */
+    /* 电脑端：面板内联到 song-list 容器末尾（普通文档流），本地+在线一起显示。
+       搜索时隐藏原生列表（表头+虚拟列表），本地结果只在飞牛面板出现一次，避免重复；
+       面板左右去线、上下横边，与页面连成一体。面板高度取 --miot-list-height，
+       自身内部滚动、表头 sticky 固定：顶栏和表头不动，只歌曲行滚动，与原生列表一致。 */
     '@media (min-width:720px) {',
+    /* 电脑端正文字体与飞牛系统桌面端保持一致（/usr/trim/www 的
+       --font-family-regular-zh-cn）。手机端不覆盖，继续用手机系统默认字体。 */
+    '  body, button, input, select, textarea {',
+    '    font-family: "PingFang SC", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif !important; }',
     /* html 滚动条改为不占位：移除 scrollbar-gutter 预留的 10px 槽位。
        该槽位由浏览器绘制、内容无法覆盖，导致工具栏淡紫背景与播放条专辑色
-       在视口右侧被截断露出底色。滚动条不占宽度后，通栏背景铺满整个视口；
-       且页面变长/变短时宽度恒定，搜索面板显示/隐藏不会左右跳动。 */
+       在视口右侧被截断露出底色。滚动条不占宽度后，通栏背景铺满整个视口。 */
     '  html { scrollbar-gutter:auto; scrollbar-width:none; }',
     '  html::-webkit-scrollbar { display:none; width:0; height:0; }',
+    /* 与原生 .sl-list-view 同款滚动容器：固定高度 + 内部滚动。顶栏（工具行）
+       和表头都不随内容滚动，只有歌曲列表在面板内滚动。基础样式的
+       overflow-y:auto / overscroll-behavior:contain 在桌面端保持生效。
+       高度不能用 --miot-list-height：那个变量是给非搜索态算的（当时 AppBar
+       和独立搜索栏各占一行），搜索态这两行都被收起，用它会在面板底部留下
+       约 100px 空白、并把折叠按钮裁掉一半。改为填满到播放条上沿：
+       .miot-page padding-top(10) + 工具行(40+margin16) + 播放条(90) = 156px。 */
+    '  .pt-search-panel.show { height:calc(100vh - 156px - var(--sl-safe-bottom, 0px)) !important; }',
     '  .pt-search-panel { position:static !important; z-index:auto !important;',
     '    width:auto !important; max-height:none !important;',
-    /* 上边缘紧贴本地结果列表下边缘（取消原 12px 间隙），避免圆角边框被本地行盖住。 */
-    '    margin:0 !important; overflow:visible !important;',
-    /* 直角边框：与本地列表的直角卡片风格统一，贴合处不留弧形缺口。
-       左右边线去掉（border-left/right:0），只保留上下横向分割线。 */
+    '    margin:0 !important;',
     '    border:1px solid var(--md-outline-variant) !important;',
     '    border-left:0 !important; border-right:0 !important;',
-    /* 去掉在线面板纯白底（--md-surface-container-lowest），融入本地列表背景；
-       手机端二级页有独立 !important 背景覆盖，不受此处影响。 */
+    /* 面板底边正好落在播放条上沿（100vh-90px），播放条自带 border-top。
+       这里再画一条下边框就与播放条顶边线贴成双线/近距线，去掉它让列表内容
+       直接接到播放条，分隔统一交给播放条自己的顶边线。box-sizing 为 border-box，
+       去掉后高度不变、底部位置不变，仅内容区多 1px。 */
+    '    border-bottom:0 !important;',
     '    background:transparent !important;',
     '    border-radius:0 !important; box-shadow:none !important; }',
+    /* 桌面端表头与数据行改成和播放器列表同款 7 列 grid，逐列对齐 */
+    /* 表头固定在面板顶端：position:sticky + 不透明底色，遮住从下方滚过的歌曲行。
+       底色跟宿主页面一致（--md-surface），滚动时看不到行文字从表头底下穿过。
+       层级 z-index:2 高于数据行，确保表头始终压在列表之上。 */
+    '  .pt-search-panel .pt-search-head {',
+    '    position:sticky !important; top:0; z-index:2;',
+    '    display:grid; grid-template-columns:40px 40px minmax(0,3fr) minmax(0,2fr) minmax(0,2fr) 60px 88px;',
+    '    column-gap:12px; align-items:center; height:44px; padding:0 16px;',
+    '    font-size:12px; font-weight:600; background:var(--md-surface) !important;',
+    '    border-bottom:2px solid rgba(90,75,224,.5); }',
+    '  .pt-search-panel .pt-search-row {',
+    '    display:grid; grid-template-columns:40px 40px minmax(0,3fr) minmax(0,2fr) minmax(0,2fr) 60px 88px;',
+    '    column-gap:12px; align-items:center; min-height:var(--miot-row-height,56px);',
+    '    padding:0 16px; }',
+    /* 桌面 grid 特异性(2 class)会盖过基础的 .pt-local-fold{display:none}(2 class)，
+       导致本地结果不再折叠。这里用 3 class 重新压住；展开规则同为 3 class 且写在
+       其后，展开时恢复 grid。 */
+    '  .pt-search-panel .pt-search-row.pt-local-fold { display:none; }',
+    /* 展开的折叠行走同一套 grid：覆盖基础 .pt-expanded .pt-local-fold{display:flex}
+       的高特异性，否则展开行变回 flex 与上面列错位。 */
+    '  .pt-search-panel.pt-expanded .pt-local-fold { display:grid; }',
+    '  .pt-search-panel .pt-h-index { width:32px; text-align:center; }',
+    '  .pt-search-panel .pt-h-dur { text-align:right; }',
+    '  .pt-search-panel .pt-s-num { width:32px; min-width:32px; text-align:center; }',
+    '  .pt-search-panel .pt-s-cover { width:40px; height:40px; border-radius:8px; }',
+    '  .pt-search-panel .pt-s-title { font-size:15px; color:var(--md-on-surface); }',
+    '  .pt-search-panel .pt-s-album { display:block; font-size:13px; }',
+    '  .pt-search-panel .pt-s-dur { text-align:right; }',
+    /* 搜索时隐藏播放器原生列表（表头 + 虚拟列表里的本地结果），只留飞牛面板：
+       原生列表的本地匹配与面板的本地+在线结果重复。面板挂在 song-list 末尾、
+       在 shell 外面，不受此隐藏影响；清空搜索移除 pt-searching 后原生列表恢复。
+       面板高度与原生 .sl-list-view 相同（--miot-list-height，已预留播放条空间），
+       在面板内部滚动，故不再需要撑高页面。 */
     '  .miot-page.pt-searching .song-list { opacity:1 !important; pointer-events:auto !important; }',
-    '  .miot-page.pt-searching .sl-list-view { height:auto !important; overflow:visible !important; }',
+    '  .miot-page.pt-searching .song-list-header,',
+    '  .miot-page.pt-searching .miot-scrollbar-shell { display:none !important; }',
     '}',
 
     /* 手机端全局禁用长按文本选择工具栏（拷贝/全选/查询/翻译）。
@@ -539,7 +619,64 @@
     '@media (max-width:719px) {',
     '  * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }',
     '  input, textarea { -webkit-user-select: text; user-select: text; }',
+    /* 手机端播放器列表本就隐藏表头，搜索面板同样隐藏列头，结果直接从数据行开始 */
+    '  .pt-search-panel .pt-search-head { display:none !important; }',
+    /* 手机端搜索行排版完全复刻原生 .song-row（redesign.css @max-width:599px）：
+       封面 48px 在左、歌名/艺术家上下两行堆叠、时长靠右、操作列绝对定位最右。
+       原生手机端隐藏序号和专辑；搜索行的 DOM 没有 .song-copy 包裹，故用 grid
+       把 title/artist 放到同一列的第 1/2 行实现堆叠。 */
+    '  .pt-search-panel .pt-search-row { position:relative; display:grid;',
+    '    grid-template-columns:48px minmax(0,1fr) auto; grid-template-rows:auto auto;',
+    '    column-gap:12px; align-items:center; padding:7px 56px 7px 12px;',
+    '    min-height:62px; border-bottom:1px solid var(--md-outline-variant); }',
+    '  .pt-search-panel .pt-search-row:last-child { border-bottom:0; }',
+    /* 折叠/展开仍要生效：基础 2-class 隐藏规则会被上面的 2-class grid 覆盖，
+       这里用 3-class 重新压住；展开规则同为 3-class 且在其后，恢复 grid。 */
+    '  .pt-search-panel .pt-search-row.pt-local-fold { display:none; }',
+    '  .pt-search-panel.pt-expanded .pt-local-fold { display:grid; }',
+    '  .pt-search-panel .pt-s-num, .pt-search-panel .pt-s-album { display:none; }',
+    '  .pt-search-panel .pt-s-cover { grid-column:1; grid-row:1 / span 2;',
+    '    width:48px; height:48px; border-radius:8px; }',
+    '  .pt-search-panel .pt-s-title { grid-column:2; grid-row:1;',
+    '    font-size:15px; color:var(--md-on-surface); }',
+    '  .pt-search-panel .pt-s-artist { grid-column:2; grid-row:2; flex:none; font-size:13px; }',
+    '  .pt-search-panel .pt-s-dur { grid-column:3; grid-row:1 / span 2; text-align:right; }',
+    '  .pt-search-panel .pt-s-action { position:absolute; right:8px; top:50%;',
+    '    transform:translateY(-50%); opacity:1 !important; }',
+    /* 手机端原生列表只留删除图标（.song-action-play{display:none}），搜索端对齐。 */
+    '  .pt-search-panel .pt-s-action-btn.pt-s-play { display:none !important; }',
+    '  .pt-search-panel .pt-s-action-btn.pt-s-del {',
+    '    color:var(--md-on-surface-variant); opacity:.58; }',
     '}',
+    /* 全局清除 WebView 原生的点按高亮块：tap-highlight 会画在点击命中的
+       最近块级祖先上（如 .player-popup-anchor 这个 div），不在 button 上，
+       所以此前只清 button/.sl-button 的规则漏掉了它。通配覆盖所有元素。 */
+    '* { -webkit-tap-highlight-color: transparent !important; }',
+    '*::before, *::after { -webkit-tap-highlight-color: transparent !important; }',
+    /* 点击高亮会画在带 @click.stop 的 .player-popup-anchor（方形 div）上，
+       视觉上正好盖住里面的圆形音量按钮，表现为「按钮后有灰色圆角矩形」。
+       强制清除容器自身背景/阴影，不影响 fixed 定位的弹窗面板本身。 */
+    '.fullscreen-tools > .player-popup-anchor,',
+    '.player-bar-tools > .player-popup-anchor {',
+    '  background:transparent !important; background-color:transparent !important;',
+    '  box-shadow:none !important; -webkit-tap-highlight-color:transparent !important; }',
+
+    /* 音量触发按钮：非 button 的 div、不挂 M3 sl-button 类，任何状态都不留灰底矩形。
+       图标色用 currentColor 继承（常态亮色），不再强制压成灰。放最后注入、带 !important。 */
+    '  .fullscreen-tools .volume-trigger-nonbutton,',
+    '  .fullscreen-tools .volume-trigger-nonbutton:hover,',
+    '  .fullscreen-tools .volume-trigger-nonbutton:focus,',
+    '  .fullscreen-tools .volume-trigger-nonbutton:focus-visible,',
+    '  .fullscreen-tools .volume-trigger-nonbutton:active,',
+    '  .fullscreen-tools .volume-trigger-nonbutton.pt-pressed,',
+    '  .fullscreen-tools .volume-trigger-nonbutton.pt-volume-active {',
+    '    background:transparent !important; background-color:transparent !important;',
+    '    box-shadow:none !important; outline:0 !important;',
+    '    -webkit-tap-highlight-color:transparent !important; }',
+    '  .fullscreen-tools .volume-trigger-nonbutton .sl-icon,',
+    '  .fullscreen-tools .volume-trigger-nonbutton:active .sl-icon,',
+    '  .fullscreen-tools .volume-trigger-nonbutton.pt-pressed .sl-icon {',
+    '    color:var(--md-on-surface-variant) !important; }',
   ].join('\n');
 
   var style = document.createElement('style');
@@ -575,16 +712,25 @@
   })();
 
   /* ------------------------------------------------------------------ 图标 */
-  var ICON_SUN = '<circle cx="12" cy="12" r="5"></circle>'
-    + '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41'
-    + 'M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>';
-  var ICON_MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>';
+  var ICON_SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>';
+  var ICON_MOON = '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>';
+  /* 「跟随系统」模式：Lucide sun-moon（太阳与月亮同现），区别于固定亮/暗。 */
+  var ICON_AUTO = '<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/>';
+  /* 搜索结果操作列图标（Lucide Icons，与播放器歌曲列表同款）：
+     play_arrow 用实心填充（与 SlIcon SOLID_KEYS 一致），delete 用描边。 */
+  var ICON_PLAY = '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>';
+  var ICON_DELETE = '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>';
+  /* 在线音源标记（广播波纹，描边）：中心圆点 + 两侧同心弧，绿色小图标替代原「在线」紫色胶囊。 */
+  var ICON_BROADCAST = '<circle cx="12" cy="12" r="2"/>'
+    + '<path d="M4.93 4.93a10 10 0 0 0 0 14.14"/>'
+    + '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+    + '<path d="M7.76 7.76a6 6 0 0 0 0 8.48"/>'
+    + '<path d="M16.24 7.76a6 6 0 0 1 0 8.48"/>';
 
   function svgEl(paths, id) {
     var wrap = document.createElement('span');
     wrap.innerHTML = '<svg id="' + id + '" viewBox="0 0 24 24" fill="none" '
-      + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
-      + 'stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+      + 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
     return wrap.firstChild;
   }
 
@@ -595,12 +741,12 @@
   var connEl = document.createElement('span');
   connEl.className = 'pt-conn';
   connEl.id = 'pt-conn';
-  // 音箱图标：与设置页「设备」项同款，内联 SVG + currentColor 填充，
+  // 音箱图标：与设置页「设备」项同款，Lucide 内联 SVG 描边（stroke=currentColor），
   // 颜色随主题跟随 --md-on-surface，和菜单下方四个图标一致。不设 title，不吃指针事件。
   var connSvgWrap = document.createElement('span');
   connSvgWrap.setAttribute('aria-hidden', 'true');
-  connSvgWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" '
-    + 'stroke="none" aria-hidden="true"><path d="' + SPEAKER_PATHS + '"></path></svg>';
+  connSvgWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" '
+    + 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SPEAKER_PATHS + '</svg>';
   connEl.appendChild(connSvgWrap.firstChild);
   statusEl.appendChild(connEl);
   function newDot(id, tip) {
@@ -643,22 +789,10 @@
      把原第二栏 AppBar 的设备/刷新/设置/主题四项收进一个圆形 ⋮ 按钮。
      菜单项点击时直接 .click() 原 AppBar 里的 Vue 按钮，复用其事件处理；
      主题项直接触发 themeEl。状态灯 statusEl 也会在 mount() 里移到菜单顶部。 */
-  var ICON_MORE = '<circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none">'
-    + '</circle><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none">'
-    + '</circle><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"></circle>';
-  var ICON_DEVICE = '<rect x="3" y="4" width="15" height="16" rx="2"></rect>'
-    + '<path d="M20 9v6M6 8h6M6 12h6M6 15h4"></path>';
-  var ICON_REFRESH = '<path d="M21 12a9 9 0 1 1-2.64-6.36"></path>'
-    + '<path d="M21 3v6h-6"></path>';
-  var ICON_SETTINGS = '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25'
-    + 'a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1'
-    + 'a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38'
-    + 'a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44'
-    + 'a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73'
-    + 'l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09'
-    + 'a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25'
-    + 'a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>'
-    + '<circle cx="12" cy="12" r="3"></circle>';
+  var ICON_MORE = '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>';
+  var ICON_DEVICE = '<path d="M5.5 20H8"/><path d="M17 9h.01"/><rect width="10" height="16" x="12" y="4" rx="2"/><path d="M8 6H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h4"/><circle cx="17" cy="15" r="1"/>';
+  var ICON_REFRESH = '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>';
+  var ICON_SETTINGS = '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>';
 
   var moreBtn = document.createElement('button');
   moreBtn.type = 'button';
@@ -761,9 +895,9 @@
     return document.querySelector('.miot-page > .player-toolbar > .search-bar');
   }
   function placePanel(bar) {
-    var small = window.innerWidth < 720;
-    // 电脑端面板内联在本地列表下方（普通文档流），不要行内 fixed 定位残留
-    if (!small) {
+    // 桌面端：面板内联在本地列表末尾（普通文档流），清掉行内 fixed 定位残留。
+    // 手机端：fixed 浮层浮在搜索框下方，底部预留播放条高度。
+    if (window.innerWidth >= 720) {
       panel.style.removeProperty('left');
       panel.style.removeProperty('top');
       panel.style.removeProperty('width');
@@ -793,7 +927,7 @@
     clearTimeout(searchTimer);
     if (!q || !bar) { searchSeq++; hidePanel(); return; }
     placePanel(bar);
-    panel.innerHTML = '<div class="pt-search-head">正在搜索飞牛音乐…</div>';
+    panel.innerHTML = '<div class="pt-search-loading">正在搜索飞牛音乐…</div>';
     panel.classList.add('show');
     var page = document.querySelector('.miot-page');
     if (page) page.classList.add('pt-searching');
@@ -804,12 +938,10 @@
     fetchJson(apiUrl('/compat/library-search?q=' + encodeURIComponent(q) + '&full=1'))
       .then(function (d) {
         if (seq !== searchSeq) return;
-        // 桌面端上方原生列表已有带封面的本地匹配，面板只留在线音源避免重复；
-        // 手机端原生列表不展示本地匹配，这里保留接口返回的本地歌曲。
+        // 统一浮层：桌面端与手机端都在面板里展示本地+在线全部结果，
+        // 本地结果超 10 条折叠展开，避免桌面端内联列表被播放条遮挡的问题。
         var rows = (d && d.songs) || [];
-        searchResults = isPhoneWidth() ? rows : rows.filter(function (s) {
-          return !!(s && s.is_online);
-        });
+        searchResults = rows;
         renderResults(d);
       })
       .catch(function (e) {
@@ -820,26 +952,85 @@
   }
   function renderResults(d) {
     var n = searchResults.length;
-    var phone = isPhoneWidth();
-    var online = phone && d && d.online ? '（在线 ' + d.online + '）' : '';
-    var head = '<div class="pt-search-head">飞牛音乐 · ' + n + ' 首'
-      + online + ' · 点击即播</div>';
+    panel.classList.remove('pt-expanded');
+    var onlineCount = searchResults.filter(function (s) { return !!(s && s.is_online); }).length;
+    // 表头与播放器列表同款 7 列（手机端 flex 下这些 span 自然横排，专辑/操作列 CSS 隐藏）。
+    var head = '<div class="pt-search-head">'
+      + '<span class="pt-h-index">#</span><span></span>'
+      + '<span>标题</span><span>艺术家</span>'
+      + '<span class="pt-h-album">专辑</span><span class="pt-h-dur">时长</span><span></span>'
+      + '</div>';
+    var extLink = '<a class="pt-ext-link" href="https://github.com/javycoder/fnos_music_ext" target="_blank" rel="noopener noreferrer">飞牛音乐扩展</a>';
+    var emptyText = '没有匹配的在线歌曲，需安装' + extLink + '或更换音源';
+    var emptyTip = '<div class="pt-search-empty">' + emptyText + '</div>';
     if (!n) {
-      panel.innerHTML = head + '<div class="pt-search-empty">'
-        + (phone ? '没有匹配的歌曲' : '没有匹配的在线歌曲') + '</div>';
+      panel.innerHTML = head + emptyTip;
       return;
     }
-    var html = [head];
+    // 分区渲染：本地结果（前 10 条，其余折叠）→ 展开按钮 → 在线结果 → 安装提示。
+    // data-pt-idx 始终用 searchResults 原始下标，保证点击行能取到正确歌曲。
+    function rowHtml(s, idx, cls, num, odd) {
+      var cover = s.cover_url || '';
+      var coverHtml = cover
+        ? '<img class="pt-s-cover" src="' + escapeHtml(apiUrl(cover))
+          + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+        : '';
+      if (odd) cls += ' pt-row-odd';
+      // 本地歌曲才给播放/删除图标（有曲库 ID 可删）；在线歌曲留空占位。
+      var actionHtml = '';
+      if (!s.is_online) {
+        actionHtml = '<button type="button" class="pt-s-action-btn pt-s-play"'
+          + ' data-pt-act="play" title="播放此曲" aria-label="播放此曲">'
+          + '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + ICON_PLAY + '</svg></button>'
+          + '<button type="button" class="pt-s-action-btn pt-s-del"'
+          + ' data-pt-act="del" title="从歌单删除" aria-label="从歌单删除">'
+          + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+          + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON_DELETE + '</svg></button>';
+      }
+      return '<div class="' + cls + '" data-pt-idx="' + idx
+        + '" role="button" tabindex="0">'
+        + '<span class="pt-s-num">' + num + '</span>'
+        + coverHtml
+        + '<span class="pt-s-title">'
+        + (s.is_online ? '<span class="pt-search-online" title="在线音源">'
+          + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+          + ' stroke-linecap="round" stroke-linejoin="round" aria-label="在线音源">'
+          + ICON_BROADCAST + '</svg></span>' : '')
+        + escapeHtml(s.title) + '</span>'
+        + '<span class="pt-s-artist">' + escapeHtml(s.artist) + '</span>'
+        + '<span class="pt-s-album">' + escapeHtml(s.album || '') + '</span>'
+        + '<span class="pt-s-dur">' + fmtDur(s.duration) + '</span>'
+        + '<span class="pt-s-action">' + actionHtml + '</span>'
+        + '</div>';
+    }
+    var localHtml = [];
+    var onlineHtml = [];
+    var localSeen = 0;
+    var onlineSeen = 0;
+    var foldedLocal = 0;
+    var visibleRow = 0; // 全区行序号（本地全部 + 在线），用于斑马纹奇偶；展开后仍连续
     for (var i = 0; i < n; i++) {
       var s = searchResults[i];
-      html.push('<div class="pt-search-row" data-pt-idx="' + i
-        + '" role="button" tabindex="0">'
-        + '<span class="pt-s-title">' + escapeHtml(s.title) + '</span>'
-        + (s.is_online ? '<span class="pt-search-online">在线</span>' : '')
-        + '<span class="pt-s-artist">' + escapeHtml(s.artist) + '</span>'
-        + '<span class="pt-s-dur">' + fmtDur(s.duration) + '</span>'
-        + '</div>');
+      if (s && s.is_online) {
+        onlineSeen++;
+        visibleRow++;
+        onlineHtml.push(rowHtml(s, i, 'pt-search-row', onlineSeen, visibleRow % 2 === 1));
+      } else {
+        localSeen++;
+        visibleRow++;
+        var cls = 'pt-search-row';
+        if (localSeen > 10) { cls += ' pt-local-fold'; foldedLocal++; }
+        localHtml.push(rowHtml(s, i, cls, localSeen, visibleRow % 2 === 1));
+      }
     }
+    var html = [head].concat(localHtml);
+    if (foldedLocal > 0) {
+      html.push('<div class="pt-fold-toggle" role="button" tabindex="0">'
+        + '展开更多本地歌曲（还有 ' + foldedLocal + ' 首）</div>');
+    }
+    html = html.concat(onlineHtml);
+    // 有本地结果但完全没有在线音源时，同样提示安装扩展
+    if (onlineCount === 0) html.push(emptyTip);
     panel.innerHTML = html.join('');
   }
   function playSearchSong(s, row) {
@@ -880,12 +1071,128 @@
         toast('播放失败：' + String((e && e.message) || e));
       });
   }
+  // 与播放器 ConfirmDialog 完全同款的删除确认弹窗：标题「从歌单删除」、说明、
+  // 复选框「同时从曲库中永久删除歌曲文件」（默认不勾）、取消/删除按钮。
+  // 复用宿主页面的 .dialog-* / .sl-button-* / .sl-checkbox 类，外观与播放器一致。
+  function confirmDeleteDialog(song, onConfirm) {
+    var name = song.title || '未知歌曲';
+    var overlay = document.createElement('div');
+    overlay.className = 'dialog-overlay pt-del-dialog';
+    overlay.innerHTML = ''
+      + '<div class="dialog" role="dialog" aria-modal="true">'
+      + '<h2 class="dialog-title">从歌单删除</h2>'
+      + '<div class="dialog-content">确定从当前歌单删除《' + escapeHtml(name) + '》吗？</div>'
+      + '<label class="dialog-checkbox">'
+      + '<input class="sl-checkbox" type="checkbox" aria-label="同时从曲库中永久删除歌曲文件">'
+      + '<span>同时从曲库中永久删除歌曲文件</span>'
+      + '</label>'
+      + '<div class="dialog-actions">'
+      + '<button type="button" class="sl-button sl-button-text" data-act="cancel">取消</button>'
+      + '<button type="button" class="sl-button sl-button-filled" data-act="ok">删除</button>'
+      + '</div>'
+      + '</div>';
+    var checkbox = overlay.querySelector('.sl-checkbox');
+    function close() {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    overlay.addEventListener('click', function (e) {
+      // 弹窗独立于宿主 Vue 应用，吞噬点击避免冒泡到页面其它全局处理器
+      // （否则手机端点取消会连带触发背景的搜索收起/歌单切换）。
+      e.stopPropagation();
+      if (e.target === overlay) { close(); return; }
+      var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!btn) return;
+      var ok = btn.getAttribute('data-act') === 'ok';
+      var checked = !!(checkbox && checkbox.checked);
+      close();
+      if (ok) onConfirm(checked);
+    });
+    document.addEventListener('keydown', onKey);
+    (document.body || document.documentElement).appendChild(overlay);
+    if (checkbox) checkbox.focus();
+  }
+  // 搜索结果是全库匹配、不属于某个具体歌单。与播放器一致：
+  //   不勾选 → 只从当前列表移除（曲库文件保留），toast「已从歌单删除」；
+  //   勾选   → 用虚拟全库歌单 id(2000000000) 调 /player/song/remove 且
+  //            from_library=true，真正删除曲库文件（不可恢复）。
+  function deleteSearchSong(s, btn, fromLibrary) {
+    if (!s || s.is_online || !s.id || btn.getAttribute('data-pt-busy')) return;
+    var name = s.title || '未知歌曲';
+    function removeFromResult() {
+      // 从结果集移除并重新渲染，行/序号/折叠数自动更新。
+      searchResults = searchResults.filter(function (x) { return x !== s; });
+      renderResults(null);
+    }
+    if (!fromLibrary) {
+      toast('已从歌单删除');
+      removeFromResult();
+      return;
+    }
+    btn.setAttribute('data-pt-busy', '1');
+    btn.style.opacity = '.45';
+    fetchJson(apiUrl('/mina/devices'))
+      .then(function (d) {
+        var t = firstDevice(d && d.data);
+        return fetch(apiUrl('/player/song/remove'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playlist_id: 2000000000,
+            song_id: Number(s.id),
+            from_library: true,
+            account_id: t.account,
+            device_id: t.device ? (t.device.deviceID || t.device.deviceId) : '',
+          }),
+        }).then(function (r) { return r.json(); });
+      })
+      .then(function (r) {
+        btn.removeAttribute('data-pt-busy');
+        btn.style.opacity = '';
+        if (!r || r.success === false) throw new Error((r && r.error) || '删除失败');
+        toast('已从歌单和曲库删除');
+        removeFromResult();
+      })
+      .catch(function (e) {
+        btn.removeAttribute('data-pt-busy');
+        btn.style.opacity = '';
+        toast('删除失败：' + String((e && e.message) || e));
+      });
+  }
   panel.addEventListener('click', function (e) {
+    var toggle = e.target && e.target.closest ? e.target.closest('.pt-fold-toggle') : null;
+    if (toggle) {
+      var expanded = panel.classList.toggle('pt-expanded');
+      toggle.textContent = expanded ? '收起本地歌曲' : '展开更多本地歌曲';
+      return;
+    }
+    // 操作列按钮：播放/删除，命中即处理并 return，避免冒泡触发整行播放。
+    var act = e.target && e.target.closest ? e.target.closest('.pt-s-action-btn') : null;
+    if (act) {
+      e.stopPropagation();
+      var idx = Number(act.closest('.pt-search-row').getAttribute('data-pt-idx'));
+      var song = searchResults[idx];
+      if (act.getAttribute('data-pt-act') === 'del') {
+        confirmDeleteDialog(song, function (checked) { deleteSearchSong(song, act, checked); });
+      } else playSearchSong(song, act.closest('.pt-search-row'));
+      return;
+    }
     var row = e.target && e.target.closest ? e.target.closest('.pt-search-row') : null;
     if (row) playSearchSong(searchResults[Number(row.getAttribute('data-pt-idx'))], row);
   });
   panel.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    var toggle = e.target && e.target.closest ? e.target.closest('.pt-fold-toggle') : null;
+    if (toggle) {
+      e.preventDefault();
+      toggle.click();
+      return;
+    }
+    // 操作列按钮交给它自身的 click 处理（button 默认会响应回车/空格），
+    // 不在这里当整行播放，否则一次按键会触发两遍。
+    if (e.target && e.target.closest && e.target.closest('.pt-s-action-btn')) return;
     var row = e.target && e.target.closest ? e.target.closest('.pt-search-row') : null;
     if (row) {
       e.preventDefault();
@@ -898,6 +1205,10 @@
   }, true);
   document.addEventListener('click', function (e) {
     var t = e.target;
+    // 删除确认弹窗挂在 body 上、不在 panel/搜索栏内。手机端点弹窗的取消/删除/
+    // 复选框时，这次捕获阶段点击会被误判成「点搜索框外面」而 hidePanel()，
+    // 造成背景跳回原生列表。弹窗内的点击一律放行，交给弹窗自己的 handler。
+    if (t && t.closest && t.closest('.pt-del-dialog')) return;
     var bar = searchBarEl();
     // Vue 的「清除搜索」按钮是程序化改 value，不会派发 input 事件
     if (bar && bar.contains(t) && t.closest && t.closest('button')) {
@@ -909,8 +1220,7 @@
     if (!panel.classList.contains('show')) return;
     if (panel.contains(t)) return;
     if (bar && (bar === t || bar.contains(t))) return;
-    // 桌面端在线结果已内联在本地列表下方，属于页面内容的一部分：点空白处
-    // 不该让它消失（只有清空搜索词才收起）。手机端二级页仍按「点外部收起」处理。
+    // 桌面端结果内联在页面里，属于页面内容：点空白处不收起（只有清空搜索词才收起）。
     if (!isPhoneWidth()) return;
     hidePanel();
   }, true);
@@ -927,7 +1237,7 @@
   });
   window.addEventListener('scroll', function () {
     if (!panel.classList.contains('show')) return;
-    // 电脑端面板已内联在列表下方，随文档正常滚动，不做悬浮层的滚动收起
+    // 桌面端结果内联在列表下方随文档滚动，不做浮层的滚动收起/重定位。
     if (!isPhoneWidth()) return;
     var bar = searchBarEl();
     if (!bar || bar.getBoundingClientRect().bottom < 48) { hidePanel(); return; }
@@ -1044,6 +1354,9 @@
   }
   document.addEventListener('click', function (e) {
     if (!searchOpen) return;
+    // 删除确认弹窗挂在 body 上：点它的取消/删除/复选框不能被当成「点搜索框外面」
+    // 而 closeSearchPage()，否则弹窗还在、背景已跳回原生列表（要点两次才消失）。
+    if (e.target && e.target.closest && e.target.closest('.pt-del-dialog')) return;
     // 取消按钮独立挂在 body 上，由它自己的 handler 处理（含清空），这里必须放行
     if (cancelBtn && (e.target === cancelBtn || cancelBtn.contains(e.target))) return;
     var s = document.querySelector('.miot-page .search-bar');
@@ -1052,8 +1365,8 @@
     if (panel && panel.contains(e.target)) return;
     var isPhone = !!(window.matchMedia
       && window.matchMedia('(max-width: 719px)').matches);
-    // 桌面端搜索框常驻、在线结果内联成页面内容：点外部只退出展开态，
-    // 绝不 hidePanel（否则在线结果消失、再点搜索框又重现）。
+    // 桌面端结果内联成页面内容：点外部只退出展开态，不 hidePanel
+    // （否则结果消失、再点搜索框又重现）。手机端整页收起并清空会话。
     if (!isPhone) {
       searchOpen = false;
       applySearchState(false);
@@ -1085,7 +1398,7 @@
     // 状态灯全端进菜单顶部（AppBar 在手机/电脑端都已隐藏）。
     if (statusEl.parentNode !== menuStatus) menuStatus.appendChild(statusEl);
 
-    // 搜索结果面板：电脑端内联到本地歌曲列表容器的末尾（普通文档流，紧跟列表），
+    // 搜索结果面板：桌面端内联到本地列表容器末尾（普通文档流，紧跟列表），
     // 手机端留在 body 配合二级页遮罩。Vue 会重渲染 .song-list，故每次 mount 幂等纠正。
     var songList = document.querySelector('.miot-page .song-list');
     if (!isPhoneWidth() && songList) {
@@ -1191,18 +1504,25 @@
   function paintTheme() {
     var theme = resolvedTheme();
     document.documentElement.setAttribute('data-theme', theme);
-    var icon = themeEl.querySelector('#pt-theme-icon');
-    if (icon) icon.innerHTML = theme === 'dark' ? ICON_MOON : ICON_SUN;
     var pref = readPref();
-    themeEl.title = '主题：' + (pref === 'auto' ? '跟随系统'
-      : (pref === 'dark' ? '暗色' : '亮色')) + '（点击切换，Alt+T）';
+    /* 图标反映当前「模式」而非仅明暗：跟随系统=sun-moon、亮色=太阳、暗色=月亮。
+       这样点击循环 auto→light→dark 时图标会跟着模式变化，auto 不再与亮色混淆。 */
+    var paths = pref === 'dark' ? ICON_MOON : (pref === 'light' ? ICON_SUN : ICON_AUTO);
+    var icon = themeEl.querySelector('#pt-theme-icon');
+    if (icon) icon.innerHTML = paths;
+    var menuIcon = moreMenu.querySelector('#pt-menuitem-icon-theme');
+    if (menuIcon) menuIcon.innerHTML = paths;
+    var prefLabel = pref === 'auto' ? '跟随系统' : (pref === 'dark' ? '深色主题' : '浅色主题');
+    themeEl.title = prefLabel + '（点击切换，Alt+T）';
+    var themeItem = moreMenu.querySelector('.pt-menu-item[data-act="theme"] span');
+    if (themeItem) themeItem.textContent = prefLabel;
   }
   function cycleTheme() {
     var order = ['auto', 'light', 'dark'];
     var next = order[(order.indexOf(readPref()) + 1) % order.length];
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
     paintTheme();
-    toast(next === 'auto' ? '主题：跟随系统' : (next === 'dark' ? '主题：暗色' : '主题：亮色'));
+    toast(next === 'auto' ? '跟随系统' : (next === 'dark' ? '深色主题' : '浅色主题'));
   }
   paintTheme();
   themeEl.addEventListener('click', cycleTheme);

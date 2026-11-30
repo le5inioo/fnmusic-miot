@@ -22,8 +22,10 @@ const props = withDefaults(
     searchable?: boolean;
     /** 搜索框占位文案。`ariaLabel` 是「选择歌单」这种动宾短语，拼进去会变「搜索选择歌单」。 */
     searchPlaceholder?: string;
+    /** searchable 面板仍用自绘样式，但强制不显示顶部搜索行（选项多却不需要过滤时用）。 */
+    hideSearch?: boolean;
   }>(),
-  { placeholder: '请选择', allowEmpty: false, searchable: false, searchPlaceholder: '搜索' },
+  { placeholder: '请选择', allowEmpty: false, searchable: false, searchPlaceholder: '搜索', hideSearch: false },
 );
 const emit = defineEmits<{ 'update:modelValue': [string] }>();
 const wrapper = ref<HTMLElement | null>(null);
@@ -45,7 +47,7 @@ const query = ref('');
 // 监听若继续按 trigger 的新坐标重定位，会把 fixed 面板连同搜索框一起拽到视口上方，
 // 表现为「一点搜索框列表就上移、看不到输入内容」。面板打开时已定位好，输入期间无需再动。
 const searchFocused = ref(false);
-const showSearch = computed(() => props.searchable && props.options.length > SEARCH_MIN_OPTIONS);
+const showSearch = computed(() => props.searchable && !props.hideSearch && props.options.length > SEARCH_MIN_OPTIONS);
 const keyword = computed(() => (showSearch.value ? query.value.trim().toLowerCase() : ''));
 const filtered = computed(() =>
   keyword.value

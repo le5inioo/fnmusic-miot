@@ -412,9 +412,10 @@
   background: var(--md-surface-container);
   border-bottom: 1px solid var(--md-outline-variant);
 }
-/* flat 卡（无 surface）：标题仍留在卡内，但不画分割线，避免空卡多一条线 */
+/* flat 卡（无 surface）：标题缩进与其他卡片一致（图标/标题对齐），
+   但不画分割线，避免空卡多一条线。 */
 .settings-content .miot-section .miot-card-flat .section-heading {
-  padding: 0;
+  padding: 14px 18px 12px;
   background: transparent;
   border-bottom: 0;
 }
@@ -452,7 +453,7 @@
   }
   /* 卡头内边距与窄屏 setting-row 的 14px 对齐 */
   .settings-content .miot-section .section-heading { padding: 14px 14px 12px; }
-  .settings-content .miot-section .miot-card-flat .section-heading { padding: 0; }
+  .settings-content .miot-section .miot-card-flat .section-heading { padding: 14px 14px 12px; }
 }
 /* 标题区：高度与左侧 home 行一致（56px），竖条标题 + 下分割线两卡对齐 */
 .settings-header {
@@ -1047,6 +1048,13 @@
 .settings-page .voice-command-header > strong {
   font-weight: 400 !important;
 }
+/* 「封面缺失兜底图」字段标题与设置页其他行标题（setting-row-title）字体一致：
+   去掉 field-label 默认的 12px 次要色，改用 14px 主色、20px 行高。 */
+.settings-page .field-label.cover-field-title {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--md-on-surface);
+}
 
 /* ===== 歌曲索引：状态 chips 独占一行；刷新按钮移到「最大索引歌曲数」输入框下方 ===== */
 /* 三个状态 chip 字号与「刷新」按钮一致（14px），不再用 chip 默认的 12px。 */
@@ -1297,4 +1305,53 @@
     min-width: 0;
     padding: 0 6px;
   }
+}
+
+/* ===== 所有功能卡片标题栏（带图标那一行）统一高度 58px =====
+   SectionCard 标题栏与 SlDisclosure 折叠卡头部统一为 58px、
+   图标盒统一 32px、垂直居中。带 description 的卡片标题行仍为 58px，
+   说明文字作为其下附加行（内容多时自然撑高，min-height 只兜底）。 */
+.settings-content .miot-section .section-heading,
+.settings-content .sl-disclosure > summary {
+  min-height: 58px;
+  padding: 12px 18px;
+  align-items: center;
+}
+.section-heading-icon,
+.settings-content .sl-disclosure-icon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+}
+@media (max-width: 599px) {
+  .settings-content .miot-section .section-heading,
+  .settings-content .sl-disclosure > summary {
+    padding: 12px 14px;
+  }
+}
+
+/* ===== AI 设置：表单卡片首行是字段时，收紧上方空白 =====
+   form-body 有 16px 上内边距，.chat-field 自身 margin-block:12px，
+   当字段是卡片首行（如「联网搜索与测试」的连接方式、「角色与对话行为」的
+   角色提示词）时上方共 28px；而首行若是 setting-row，已用 margin-top:-16px
+   抵消 form-body 内边距，于是只有字段首行显得空白超宽。
+   把首行字段的 margin-top 收到 -4px，上方空白 16-4=12px，与行间距及
+   setting-row 首行对齐；不影响非首行字段的原有节奏。 */
+.settings-content .ai-settings .form-body > .chat-field:first-child {
+  margin-top: -4px;
+}
+
+/* ===== 设置页功能行（非标题行）高度统一 50px =====
+   style.css 定义 .setting-row min-height:64px，redesign.css 桌面端又覆盖成 68px。
+   按用户要求把非标题行统一为 50px；选择器多一层 .settings-content，
+   优先级高于两处裸类规则，桌面/手机一致。带副标题的行内容自然撑高，
+   min-height 只兜底。 */
+.settings-content .setting-row {
+  min-height: 50px;
+}
+/* 设备-高级设备兼容：「播放时保持指示灯」上方是型号列表（form-body），
+   二者之间缺一条线。补顶部封口线，与其余 setting-row 行间线同色、撑满
+   disclosure 内容区宽度（该行直接在 disclosure-content 下，非 form-body 内）。 */
+.settings-content .sl-disclosure-content > .setting-row.indicator-divider {
+  border-top: 1px solid var(--md-outline-variant);
 }

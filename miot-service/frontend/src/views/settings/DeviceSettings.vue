@@ -207,7 +207,7 @@ async function toggleMusicApi(hardware: string, enabled: boolean): Promise<void>
   <SectionCard title="添加账号" icon="person_add">
     <nav class="auth-method-nav" aria-label="登录方式">
       <button type="button" class="auth-method-card" :class="{ active: authTab === 'qrcode' }" :aria-current="authTab === 'qrcode' ? 'true' : undefined" @click="authTab = 'qrcode'"><span class="auth-method-icon"><SlIcon name="qr_code_2" :size="20" /></span><span class="auth-method-copy"><strong><span class="auth-name-full">扫码登录</span><span class="auth-name-short">扫码</span></strong><small>米家 App 扫码</small></span></button>
-      <button type="button" class="auth-method-card" :class="{ active: authTab === 'password' }" :aria-current="authTab === 'password' ? 'true' : undefined" @click="authTab = 'password'"><span class="auth-method-icon"><SlIcon name="login" :size="20" /></span><span class="auth-method-copy"><strong><span class="auth-name-full">账号密码</span><span class="auth-name-short">密码</span></strong><small>输入账号密码</small></span></button>
+      <button type="button" class="auth-method-card" :class="{ active: authTab === 'password' }" :aria-current="authTab === 'password' ? 'true' : undefined" @click="authTab = 'password'"><span class="auth-method-icon"><SlIcon name="user_lock" :size="20" /></span><span class="auth-method-copy"><strong><span class="auth-name-full">账号密码</span><span class="auth-name-short">密码</span></strong><small>输入账号密码</small></span></button>
       <button type="button" class="auth-method-card" :class="{ active: authTab === 'token' }" :aria-current="authTab === 'token' ? 'true' : undefined" @click="authTab = 'token'"><span class="auth-method-icon"><SlIcon name="key" :size="20" /></span><span class="auth-method-copy"><strong><span class="auth-name-full">手动 Token</span><span class="auth-name-short">令牌</span></strong><small>粘贴 Cookie 令牌</small></span></button>
     </nav>
     <div class="form-body">
@@ -249,6 +249,6 @@ async function toggleMusicApi(hardware: string, enabled: boolean): Promise<void>
         <span v-for="hw in defaultsMissingFromDevices" :key="hw" class="chip model-chip">{{ hw }}</span>
       </p>
     </div>
-    <SettingRow title="播放时保持指示灯"><SlSwitch v-model="state.config.indicator_light_enabled" aria-label="播放时保持指示灯" @update:model-value="saveConfig({ indicator_light_enabled: $event })" /></SettingRow>
+    <SettingRow class="indicator-divider" title="播放时保持指示灯"><SlSwitch v-model="state.config.indicator_light_enabled" aria-label="播放时保持指示灯" @update:model-value="saveConfig({ indicator_light_enabled: $event })" /></SettingRow>
   </SlDisclosure>
 </template>

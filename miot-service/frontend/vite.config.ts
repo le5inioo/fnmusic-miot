@@ -25,8 +25,16 @@ export default defineConfig({
       transformIndexHtml(html) {
         let output = html.replace(/"\.\//g, '"static/');
         output = output.replace(/\s+crossorigin(?==|\s|>)/g, '');
+        // 静态资源文件名固定（app.js/style.css/panel-tools.js），飞牛 App 的
+        // WebView 会长期缓存，导致改了 JS/CSS 但用户端一直是旧版。加构建时
+        // 缓存串（版本号+时间戳），每次重新打包 URL 都变，强制重新加载。
+        const bust = appVersion + '-' + Date.now().toString(36);
+        output = output
+          .replace('src="static/panel-tools.js"', `src="static/panel-tools.js?v=${bust}"`)
+          .replace('href="static/css/style.css"', `href="static/css/style.css?v=${bust}"`)
+          .replace('src="static/js/app.js"', `src="static/js/app.js?v=${bust}"`);
         const script = output.match(
-          /<script\b[^>]*\bsrc="static\/js\/app\.js"[^>]*><\/script>/,
+          /<script\b[^>]*\bsrc="static\/js\/app\.js\?v=[^"]*"[^>]*><\/script>/,
         );
         if (!script) {
           throw new Error('没有生成 builder 要求的 static/js/app.js 引用');
@@ -42,10 +50,8 @@ export default defineConfig({
     outDir: '../static',
     emptyOutDir: true,
     cssTarget: 'chrome61',
-    // 把两个图标字体（4.1KB + 10.5KB）内联成 base64 data URI 打进 CSS：
-    // 省掉两次跨公网 HTTPS 往返，把字体就绪窗口从秒级压到一两帧
-    // （songloft-org/songloft-plugin-miot#81）。
-    // 改这个值前先确认不会顺手把别的资源也内联了（src/assets 下目前只有这两个字体）。
+    // 图标已改为 Lucide 内联 SVG（src/ui/lucideIcons.ts），无字体文件。
+    // 保留 16KB 内联阈值用于其它潜在小资源，不影响图标。
     assetsInlineLimit: 16 * 1024,
     rollupOptions: {
       output: {

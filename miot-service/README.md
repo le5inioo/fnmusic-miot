@@ -55,8 +55,9 @@ npm run build:panel         # frontend npm install + vite build → static/
 ## 运行与端口
 
 原生部署由 `runtime/start.mjs` 拉起控制层（`host/index.mjs`）与控制台网关
-（`nodeconsole/server.mjs`）。端口写在已安装目录的 `.env`（安装脚本生成，
-升级时保留用户自定义值），**8775 / 8776 只是默认值**：
+（`nodeconsole/server.mjs`）。端口写在 `/vol1/@appdata/fnmusic-miot/.env`
+（安装脚本生成，systemd 通过 `MIOT_ENV_FILE` 注入；升级与卸载重装均保留用户自定义值），
+**8775 / 8776 只是默认值**：
 
 | 键 | 默认 | 说明 |
 |---|---|---|

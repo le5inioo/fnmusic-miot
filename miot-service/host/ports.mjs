@@ -139,7 +139,10 @@ function scheduleRestart(log) {
 
 export function createPorts({ cfg, log }) {
   const dataRoot = process.env.FNMUSIC_MIOT_DATA_ROOT || path.dirname(cfg.dataDir);
-  const envFile = process.env.MIOT_ENV_FILE || path.join(REPO_ROOT, '.env');
+  const envFile = process.env.MIOT_ENV_FILE
+    || (process.env.FNMUSIC_MIOT_DATA_ROOT
+        ? path.join(path.dirname(process.env.FNMUSIC_MIOT_DATA_ROOT), '.env')
+        : path.join(REPO_ROOT, '.env'));
   const stateFile = path.join(dataRoot, 'port_setup_state.json');
   const systemdAvailable = fs.existsSync('/run/systemd/system');
 

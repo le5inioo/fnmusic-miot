@@ -167,7 +167,10 @@ export function createDiagnostics({ cfg, storage, log, gateway = null }) {
 
   /** 读取 .env 白名单键，供排查「网关端口不对 / 基址写错」类问题。 */
   function envKeyLines() {
-    const file = process.env.MIOT_ENV_FILE || path.join(cfg.repoRoot || '', '.env');
+    const file = process.env.MIOT_ENV_FILE
+      || (process.env.FNMUSIC_MIOT_DATA_ROOT
+          ? path.join(path.dirname(process.env.FNMUSIC_MIOT_DATA_ROOT), '.env')
+          : path.join(cfg.repoRoot || '', '.env'));
     let raw = '';
     try { raw = fs.readFileSync(file, 'utf8'); } catch { return null; }
     const out = [];

@@ -27,7 +27,7 @@ function positionPopup(): void {
 
   const rect = element.getBoundingClientRect();
   const mobile = window.innerWidth < 600;
-  const panelWidth = mobile ? 140 : 160;
+  const panelWidth = 64;
   const itemHeight = mobile ? 44 : 48;
   const panelHeight = SPEEDS.length * itemHeight + 16;
   const edgeInset = 16;

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import SectionCard from '../../ui/SectionCard.vue';
 import SettingRow from '../../ui/SettingRow.vue';
 import SlButton from '../../ui/SlButton.vue';
+import SlIcon from '../../ui/SlIcon.vue';
 import SlInput from '../../ui/SlInput.vue';
 import SlSelect from '../../ui/SlSelect.vue';
 import SlSwitch from '../../ui/SlSwitch.vue';
@@ -11,7 +12,6 @@ import { parseAIHeaders } from '../../../../src/utils/ai_headers';
 import { get, post } from '../../api';
 import { AI_PRESET_PROVIDERS } from '../../aiPresets';
 import { messageOf, notify, saveConfig, state } from '../../store';
-import { navigation } from '../../runtime';
 
 const selectedPreset = ref('custom'), customModel = ref(false);
 const models = ref<Array<{ id: string; ownedBy?: string }>>([]);
@@ -106,7 +106,7 @@ onUnmounted(() => { alive = false; requestVersion++; });
 </script>
 
 <template>
-  <SectionCard title="默认模型连接" icon="auto_awesome">
+  <SectionCard title="默认模型连接" icon="server">
     <div class="form-body">
       <div class="field"><label class="field-label">服务商</label><SlSelect :model-value="selectedPreset" :options="presetOptions" aria-label="选择 AI 预设服务商" searchable search-placeholder="搜索服务商" @update:model-value="applyPreset" /></div>
       <div v-if="selectedPreset === 'custom'" class="field"><label class="field-label">API 地址</label><SlInput v-model="state.config.ai_config.api_url" aria-label="默认 AI API 地址" placeholder="https://api.example.com/v1" @change="saveConnection().catch(() => {})" /></div>
@@ -121,14 +121,14 @@ onUnmounted(() => { alive = false; requestVersion++; });
       </div>
       <div class="status-chips connection-status-row">
         <span class="chip" :class="{ 'chip-success': connectionState === 'ok', 'chip-warning': connectionState === 'error' }">{{ connectionText }}</span>
-        <SlButton class="connection-check-btn" label="检测连通性" variant="text" icon="refresh" :disabled="loading || !state.config.ai_config.api_url || !state.config.ai_config.api_key" @click="refreshModels()" />
+        <SlButton class="connection-check-btn" label="检测连通性" variant="text" icon="link" :disabled="loading || !state.config.ai_config.api_url || !state.config.ai_config.api_key" @click="refreshModels()" />
       </div>
     </div>
   </SectionCard>
-  <SectionCard class="ai-analysis-card" title="AI 口令分析" icon="mic">
-    <SettingRow title="启用 AI 分析" :subtitle="state.config.voice_command_enabled ? '' : '需先开语音口令'"><SlSwitch aria-label="启用 AI 分析" :model-value="!!state.config.ai_config.enabled" :disabled="!state.config.voice_command_enabled" @update:model-value="enableAnalysis" /></SettingRow>
+  <SectionCard class="ai-analysis-card" title="AI 口令分析" icon="brain_circuit">
+    <SettingRow title="启用 AI 分析"><SlSwitch aria-label="启用 AI 分析" :model-value="!!state.config.ai_config.enabled" :disabled="!state.config.voice_command_enabled" @update:model-value="enableAnalysis" /></SettingRow>
+    <div v-if="!state.config.voice_command_enabled" class="dependency-hint"><SlIcon name="warning" :size="18" /><span>需要先开启“语音口令”才能使用 AI 口令分析。</span></div>
     <div class="form-body">
-      <SlButton v-if="!state.config.voice_command_enabled" label="设置语音口令" variant="outlined" @click="navigation.settingsCategory = 'voice'" />
       <div class="field"><label class="field-label">口令分析超时（1–30 秒）</label><SlInput :model-value="String(state.config.ai_config.timeout || 6)" type="number" aria-label="AI 口令分析超时" @update:model-value="state.config.ai_config.timeout = Math.max(1, Math.min(30, Number($event) || 6))" @change="saveConnection().catch(() => {})" /></div>
       <div class="command-test-panel command-test-panel-inset"><strong>AI 分析测试</strong><div class="inline-fields command-test-fields"><SlInput v-model="testQuery" aria-label="AI 分析测试问题" placeholder="输入自然语言口令" @submit="testAnalysis" /><SlButton class="input-style-btn" label="测试" variant="tonal" icon="science" :disabled="testBusy || !testQuery.trim()" @click="testAnalysis" /></div><pre v-if="testResult" class="result-pre">{{ testResult }}</pre></div>
     </div>

@@ -1,4 +1,34 @@
 #!/bin/bash
-# Nothing extra after the container is removed; appcenter deletes the app dir.
+# 卸载后：仅在向导明确选择「删除数据」时清理 appdata 与自动保留副本。
 set -uo pipefail
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "${SELF_DIR}/_common"
+
+DELETE_DATA="${wizard_delete_data:-false}"
+if [ "${DELETE_DATA}" != "true" ]; then
+    echo "[fnmusic-miot] 卸载完成：配置与运行数据已保留（${MIOT_APPDATA_ROOT}、${MIOT_DATA_ROOT}）" >> "${FNMUSIC_MIOT_LOG}"
+    exit 0
+fi
+
+# 只清理本应用自己的三处：appdata/var、appdata/.env、卸载时自动生成的 keep 副本。
+# /vol1/fnmusic-miot-backup/ 是人工备份目录，绝不触碰。
+KEEP_DIR="$(fnmusic_miot_keep_dir)"
+for target in "${MIOT_DATA_ROOT}" "${MIOT_ENV_FILE}" "${KEEP_DIR}"; do
+    [ -n "${target}" ] || continue
+    case "${target}" in
+        "/"|"/vol1"|"/vol1/@appdata"|"/vol1/@appcenter"|"${MIOT_APPDATA_ROOT}")
+            echo "[fnmusic-miot] 拒绝清理高风险目录：${target}" >> "${FNMUSIC_MIOT_LOG}"
+            continue
+            ;;
+    esac
+    if [ -d "${target}" ]; then
+        rm -rf -- "${target}" 2>/dev/null || true
+        echo "[fnmusic-miot] 已删除目录：${target}" >> "${FNMUSIC_MIOT_LOG}"
+    elif [ -f "${target}" ]; then
+        rm -f -- "${target}" 2>/dev/null || true
+        echo "[fnmusic-miot] 已删除文件：${target}" >> "${FNMUSIC_MIOT_LOG}"
+    fi
+done
+
 exit 0

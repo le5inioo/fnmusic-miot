@@ -113,13 +113,6 @@ export function registerConfigHandlers(
           radio_force_mp3: !!config.radio_force_mp3,
           volume_normalize: !!config.volume_normalize,
           song_transition_offset: config.song_transition_offset ?? 0,
-          external_search_enabled: !!config.external_search_enabled,
-          external_search_url: config.external_search_url || '',
-          external_search_token: config.external_search_token || '',
-          external_search_sources: config.external_search_sources || [],
-          external_search_playlist_id: config.external_search_playlist_id ?? '',
-          external_search_timeout: config.external_search_timeout ?? 6,
-          external_search_no_import: !!config.external_search_no_import,
           fnmusic_local_search_enabled: config.fnmusic_local_search_enabled !== false,
           fnmusic_online_search_enabled: config.fnmusic_online_search_enabled !== false,
           search_priority: normalizeSearchPriority(config.search_priority),
@@ -143,6 +136,7 @@ export function registerConfigHandlers(
           suggested_addresses: suggestedAddresses,
           ai_config: aiConfig,
           default_cover_id: config.default_cover_id,
+          default_cover_url: config.default_cover_url ?? '',
           touchscreen_lyrics_enabled: !!config.touchscreen_lyrics_enabled,
         },
       });
@@ -227,53 +221,6 @@ export function registerConfigHandlers(
         }
       }
 
-      // 更新 external_search_url
-      if (body.external_search_url !== undefined) {
-        config.external_search_url = typeof body.external_search_url === 'string' ? body.external_search_url.trim() : '';
-      }
-
-      // 更新 external_search_token
-      if (body.external_search_token !== undefined) {
-        config.external_search_token = typeof body.external_search_token === 'string' ? body.external_search_token.trim() : '';
-      }
-
-      // 更新 external_search_sources（源列表，数组顺序即优先级）
-      if (body.external_search_sources !== undefined) {
-        config.external_search_sources = Array.isArray(body.external_search_sources)
-          ? body.external_search_sources
-              .filter((s: any) => s && typeof s.url === 'string' && s.url.trim())
-              .map((s: any) => ({
-                id: (typeof s.id === 'string' && s.id) ? s.id : `src_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                name: typeof s.name === 'string' ? s.name.trim() : '',
-                url: s.url.trim(),
-                token: typeof s.token === 'string' ? s.token.trim() : '',
-                enabled: s.enabled !== false,
-              }))
-          : [];
-      }
-
-      // 更新 external_search_enabled
-      if (body.external_search_enabled !== undefined) {
-        config.external_search_enabled = !!body.external_search_enabled;
-      }
-
-      // 更新 external_search_playlist_id
-      if (body.external_search_playlist_id !== undefined) {
-        config.external_search_playlist_id = typeof body.external_search_playlist_id === 'string'
-          ? body.external_search_playlist_id.trim()
-          : String(body.external_search_playlist_id);
-      }
-
-      // 更新 external_search_timeout
-      if (body.external_search_timeout !== undefined) {
-        config.external_search_timeout = Math.max(3, Math.min(60, Number(body.external_search_timeout) || 6));
-      }
-
-      // 更新 external_search_no_import
-      if (body.external_search_no_import !== undefined) {
-        config.external_search_no_import = !!body.external_search_no_import;
-      }
-
       // 更新飞牛音乐搜索开关（本地曲库 / ext 联网音源）
       if (body.fnmusic_local_search_enabled !== undefined) {
         config.fnmusic_local_search_enabled = !!body.fnmusic_local_search_enabled;
@@ -300,6 +247,9 @@ export function registerConfigHandlers(
       // ▼ 新增这段保存逻辑：接收前端传来的值并存入 config ▼
       if (body.default_cover_id !== undefined) {
         config.default_cover_id = String(body.default_cover_id).trim();
+      }
+      if (body.default_cover_url !== undefined) {
+        config.default_cover_url = String(body.default_cover_url).trim();
       }
 
       // 更新 interrupt_tts_hint_enabled
@@ -483,62 +433,4 @@ export function registerConfigHandlers(
     }
   });
 
-  // GET /search-providers - 获取可用的外部搜索提供方列表
-  // 内置 knownProviders（fallback）+ 其他插件经 comm 动态注册的候选，按 entryPath 去重
-  // （注册表优先，可覆盖内置元数据），再做 installed/active 校验。响应结构对前端保持不变。
-  router.get('/search-providers', async (_req: HTTPRequest) => {
-    interface ProviderCandidate {
-      entryPath: string;
-      name: string;
-      searchPath: string;
-      icon?: string;
-    }
-
-    // 候选来源：其他插件经 comm 动态注册的搜索提供方（仅真实安装的才展示）
-    const byEntryPath = new Map<string, ProviderCandidate>();
-
-    try {
-      const registered = await configManager.getSearchProviders();
-      for (const r of registered) {
-        byEntryPath.set(r.entryPath, {
-          entryPath: r.entryPath,
-          name: r.name || r.entryPath,
-          searchPath: r.searchPath || '/api/search/topone',
-          icon: r.icon,
-        });
-      }
-    } catch (e) {
-      songloft.log.warn('[config] Failed to load registered search providers: ' + String(e));
-    }
-
-    interface HostPlugin {
-      entry_path: string;
-      status: string;
-    }
-
-    let installedPlugins: HostPlugin[] = [];
-    try {
-      const data = await callHostAPI<{ plugins: HostPlugin[] }>('GET', '/api/v1/jsplugins/');
-      installedPlugins = data.plugins || [];
-    } catch (e) {
-      songloft.log.warn('[config] Failed to fetch plugin list: ' + String(e));
-    }
-
-    // 只返回真实安装（且已启用）的搜索提供方，过滤未安装的内置兜底项
-    const providers = Array.from(byEntryPath.values())
-      .map((p) => {
-        const found = installedPlugins.find((ip) => ip.entry_path === p.entryPath);
-        return {
-          id: p.entryPath,
-          name: p.name,
-          url: `/api/v1/jsplugin/${p.entryPath}${p.searchPath}`,
-          installed: !!found,
-          active: found?.status === 'active',
-          ...(p.icon ? { icon: p.icon } : {}),
-        };
-      })
-      .filter((p) => p.installed && p.active);
-
-    return jsonResponse({ providers });
-  });
 }

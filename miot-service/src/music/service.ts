@@ -15,7 +15,6 @@ import { IndexingManager } from '../indexing/manager';
 import { GroupCoordinator } from '../group/coordinator';
 import { URLBuilder } from '../player/url_builder';
 import { AIAnalyzer } from '../voicecmd/ai_analyzer';
-import { OnlineSearcher } from '../voicecmd/online_searcher';
 import { updateDeviceStatusCache } from '../handlers/playlist';
 import { callHostAPI, getHostAPIBaseUrl } from '../utils/http';
 import { findFavoritesPlaylist } from '../utils/favorites';
@@ -24,7 +23,6 @@ import { parseTimeDuration, parseSongsCount, parseSongIndex, detectSleepTimerMod
 import type { PlaylistManager } from '../player/manager';
 import type { SongLocation, ArtistSongLocation } from '../indexing/manager';
 import type { MemoryRecord } from '../memory';
-import type { OnlineSearchResult } from '../voicecmd/online_searcher';
 import type { ConversationMessage, VoiceCommand, PlayMode, AIAnalysisResult, SearchPriority } from '../types';
 import { getDefaultVoiceCommands } from '../voicecmd/defaults';
 import { conversationQuery } from '../conversation/query';
@@ -80,7 +78,6 @@ interface PlayedSong {
 type SongSearchCandidate =
   | { source: 'local_index'; loc: SongLocation }
   | { source: 'remote_song'; song: StandaloneSongCandidate }
-  | { source: 'external_search'; song: OnlineSearchResult };
 
 /**
  * 并行搜歌竞速里的一个待 settle 任务。
@@ -251,7 +248,6 @@ export class MusicCommandService {
   private playlistManagerMap: PlaylistManagerMap;
   private indexingManager: IndexingManager;
   private aiAnalyzer: AIAnalyzer;
-  private onlineSearcher: OnlineSearcher;
   private memoryService: MemoryService;
   private groupCoordinator?: GroupCoordinator;
   private memoryInitialized: boolean = false;
@@ -275,7 +271,6 @@ export class MusicCommandService {
     this.indexingManager = indexingManager;
     this.aiAnalyzer = aiAnalyzer || new AIAnalyzer();
     this.groupCoordinator = groupCoordinator;
-    this.onlineSearcher = new OnlineSearcher(configManager, groupCoordinator);
     this.memoryService = memoryService || new MemoryService();
   }
 
@@ -310,7 +305,6 @@ export class MusicCommandService {
       request.playlistManagerMap = guardedPlayers(this.playlistManagerMap, options.current);
       request.minaService = guardedDevices(this.minaService, options.current);
       if (this.groupCoordinator) request.groupCoordinator = new GroupCoordinator(request.playlistManagerMap, request.minaService, this.configManager);
-      request.onlineSearcher = new OnlineSearcher(this.configManager, request.groupCoordinator);
       return request.processMessage(msg, options);
     }
     return this.processMessage(msg, options);
@@ -1515,7 +1509,7 @@ export class MusicCommandService {
   ): Promise<PlayedSong | null> {
     songloft.log.warn(`[MusicCommandService] Local artist/playlist unavailable, trying external search: "${keyword}"`);
     try {
-      // 歌手/歌单名称仅作 keyword，不伪装成具体歌名 hint，避免限制 topone 的候选。
+      // 歌手/歌单名称仅作 keyword，不伪装成具体歌名 hint，避免限制搜索源的候选。
       const candidate = await this.findExternalSongCandidate(keyword, null);
       if (candidate) {
         const played = await this.playSongCandidate(candidate, pm, keyword, keyword, accountId, deviceId);
@@ -1594,10 +1588,8 @@ export class MusicCommandService {
    * 「未找到歌曲」，而另一个源可能明明是好的——三种策略里只有 parallel 缺这一步。
    *
    * 回落用的是**同一批已经在跑的任务**（firstSuccessfulSongCandidate 把未 settle 的任务原样
-   * 交回来），不是重新调 findXxxSongCandidate：重搜会二次打外部搜索接口，更要紧的是
-   * external_search 的播放路径有导入副作用（playSearchResult → importSong + 追加歌单 + 增量
-   * 索引），重搜后同一首歌可能被导入两遍。每个 slot 在 settle 时即从 pending 剔除，
-   * 循环次数上界 = 任务数，每个候选最多只试一次，不存在循环重试。
+   * 交回来），不是重新调 findXxxSongCandidate：重搜会重复打飞牛搜索接口。每个 slot 在 settle
+   * 时即从 pending 剔除，循环次数上界 = 任务数，每个候选最多只试一次，不存在循环重试。
    *
    * 回落时**刻意不再** pm.prepareForNewPlayback() / minaService.stopPlay()：executePlaySong
    * 进搜索前已经打断过一次，这里重复打断会掐掉上一个候选可能已经开始出声的流。
@@ -1710,7 +1702,7 @@ export class MusicCommandService {
    *    setTimeout / URL 等，见 internal/jsruntime/polyfill.go）。`new AbortController()` 会抛
    *    ReferenceError，被本函数的 catch 吞掉后**恒定返回 false**，于是并行搜歌里每个
    *    remote_song 候选都被判死，不做体检的外部搜索结果无条件胜出。改用
-   *    X-Fetch-Timeout-Ms 头 + Promise.race，与 online_searcher.ts 的带超时 fetch 同一套写法。
+   *    X-Fetch-Timeout-Ms 头 + Promise.race 做超时控制。
    *
    * 2. 不要探测自家服务端的 URL。后端 MarshalJSON 对所有类型都输出相对路径
    *    `/api/v1/songs/{id}/play`，所以库里的歌**永远**走这一支，探它有两个害处：
@@ -1863,7 +1855,7 @@ export class MusicCommandService {
   ): Promise<SongSearchCandidate | null> {
     // 搜索统一走飞牛音乐（本地曲库 + ext 联网音源），由
     // fnmusic_local_search_enabled / fnmusic_online_search_enabled 两个开关控制。
-    // 旧的「用户自配 topone 外部搜索源」配置已在 UI 移除，不再作为兜底。
+    // 用户自配的外部搜索源已移除，不再作为兜底。
     return await this.findLibrarySongCandidate(songName);
   }
 
@@ -1888,18 +1880,6 @@ export class MusicCommandService {
           songId: candidate.song.id,
           songName: candidate.song.title,
           artist: candidate.song.artist,
-        } : null;
-      }
-      case 'external_search': {
-        // 外部搜索播放成功后，由 playSearchResult 增量把这首歌加入索引（见 addImportedSong），
-        // 后续可直接本地命中，无需为一首独立远程歌曲重建全部歌单缓存。
-        // 传入 pm：若已配置导入歌单，接管为完整歌单播放，播完自动续播（issue #53）。
-        const played = await this.onlineSearcher.playSearchResult(
-          candidate.song, accountId, deviceId, this.minaService, this.indexingManager, pm,
-        );
-        return played ? {
-          songName: candidate.song.title,
-          artist: candidate.song.artist || '',
         } : null;
       }
     }

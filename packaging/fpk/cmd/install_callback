@@ -7,12 +7,13 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 [ -n "${MIOT_REPO_DIR}" ] || fnmusic_miot_fail "应用文件缺失（nodeconsole/server.mjs 不存在）"
 
-# 全新安装时 .env 不存在则创建空文件；覆盖安装时保留既有用户键，只补/覆盖部署相关键。
-[ -f "${MIOT_REPO_DIR}/.env" ] || : > "${MIOT_REPO_DIR}/.env"
+# 全新安装时 .env 不存在则创建空文件；覆盖安装时保留 appdata 里既有用户键，
+# 只补/覆盖部署相关键。老版本 repo/.env 会被自动迁移过来。
+fnmusic_miot_prepare_env_file
 fnmusic_miot_env_setup
 
 NODE_BIN="$(fnmusic_miot_find_node)"
-[ -n "${NODE_BIN}" ] || fnmusic_miot_fail "未检测到 Node.js 运行时：请在应用中心安装 Node.js（v18 及以上）后重试"
+[ -n "${NODE_BIN}" ] || fnmusic_miot_fail "未检测到 Node.js 运行时：请在应用中心安装 nodejs_v22（需 v20 及以上）后重试"
 
 mkdir -p "${MIOT_DATA_ROOT}/miot" "${MIOT_LOG_DIR}" 2>/dev/null || true
 chmod 0755 "${MIOT_REPO_DIR}" 2>/dev/null || true

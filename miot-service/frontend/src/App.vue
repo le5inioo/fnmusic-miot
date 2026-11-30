@@ -7,6 +7,7 @@ import SettingsPage from './views/SettingsPage.vue';
 import FullscreenPlayer from './views/FullscreenPlayer.vue';
 import Snackbar from './views/Snackbar.vue';
 import ConfirmDialog from './views/ConfirmDialog.vue';
+import SlIcon from './ui/SlIcon.vue';
 import { detectHostMode, installHostBack, navigation } from './runtime';
 import { disposeStore, initialize, state } from './store';
 
@@ -86,7 +87,7 @@ onUnmounted(() => {
       <p>正在加载</p>
     </div>
     <div v-else-if="state.startupError" class="app-state-page">
-      <div class="state-icon"><span class="material-symbols-outlined">cloud_off</span></div>
+      <div class="state-icon"><SlIcon name="cloud_off" :size="48" /></div>
       <h2>页面加载失败</h2>
       <p>{{ state.startupError }}</p>
       <button class="btn-filled" @click="initialize">重试</button>

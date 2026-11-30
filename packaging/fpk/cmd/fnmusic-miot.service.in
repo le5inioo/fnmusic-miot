@@ -9,6 +9,9 @@ Type=simple
 WorkingDirectory=@REPO@
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=NODE_ENV=production
+# .env 已迁到 appdata，Systemd 直接注入，确保启动链各进程都能读到。
+Environment=MIOT_ENV_FILE=@ENVFILE@
+EnvironmentFile=-@ENVFILE@
 ExecStart=@NODE@ @REPO@/runtime/start.mjs
 Restart=always
 RestartSec=3

@@ -34,13 +34,6 @@ export interface MiotConfig {
   volume_normalize: boolean;
   song_transition_offset: number;
   max_song_index: number;
-  external_search_enabled: boolean;
-  external_search_url: string;
-  external_search_token: string;
-  external_search_sources: SearchSource[];
-  external_search_playlist_id: string;
-  external_search_timeout: number;
-  external_search_no_import: boolean;
   fnmusic_local_search_enabled: boolean;
   fnmusic_online_search_enabled: boolean;
   search_priority: 'parallel' | 'local_first' | 'external_first';
@@ -58,29 +51,9 @@ export interface MiotConfig {
   smart_resume_timeout: number;
   hourly_chime_resume_enabled: boolean;
   default_cover_id: string | number;
+  default_cover_url: string;
   touchscreen_lyrics_enabled: boolean;
   ai_config: AIConfig;
-}
-
-export interface SearchSource {
-  id: string;
-  name: string;
-  url: string;
-  token: string;
-  enabled: boolean;
-}
-
-export interface SearchProvider {
-  id?: string;
-  entry_path?: string;
-  entryPath?: string;
-  name: string;
-  url?: string;
-  installed?: boolean;
-  active?: boolean;
-  search_path?: string;
-  searchPath?: string;
-  icon?: string;
 }
 
 export interface Account {
@@ -145,6 +118,8 @@ export interface Song {
   duration?: number;
   cover_url?: string;
   lyric_url?: string;
+  /** 在线音源（扩展注入），飞牛接口不支持删除 */
+  is_online?: boolean;
   is_live?: boolean;
 }
 

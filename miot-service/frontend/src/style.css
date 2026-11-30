@@ -11,22 +11,8 @@
   --miot-row-height: 64px;
 }
 
-@font-face {
-  font-family: 'Material Icons Player';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('./assets/fonts/material-icons-player.otf') format('opentype');
-}
-
-/* 通用 UI 图标：子集自官方 Material Symbols Outlined，按码点渲染。 */
-@font-face {
-  font-family: 'Miot UI Icons';
-  font-style: normal;
-  font-weight: 400;
-  font-display: block;
-  src: url('./assets/fonts/miot-ui-icons.otf') format('opentype');
-}
+/* 全站图标统一使用 Lucide Icons（MIT 开源）：内联 SVG，无字体、无外网依赖。
+   图标 path 由 lucide-static 提取到 src/ui/lucideIcons.ts，SlIcon 组件渲染。 */
 
 * { box-sizing: border-box; }
 html, body, #app { min-height: 100%; }
@@ -42,24 +28,6 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled, input:disabled, select:disabled { cursor: default; opacity: .55; }
 h1, h2, h3, p { margin: 0; }
-
-
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-}
 
 .miot-app { min-height: 100vh; }
 .app-state-page {
@@ -169,8 +137,53 @@ h1, h2, h3, p { margin: 0; }
 .sl-slider-vertical-fill { position: absolute; right: 0; bottom: 0; left: 0; border-radius: inherit; background: var(--md-primary); }
 .sl-slider-vertical-thumb { position: absolute; left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--md-primary); pointer-events: none; }
 .sl-slider-vertical-input, .sl-slider-vertical-input:disabled { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
-.sl-slider-vertical:focus-within { outline: 2px solid var(--md-primary); outline-offset: 2px; border-radius: 8px; }
+/* 音量滑块：拖动时 input 会 focus，此前 :focus-within 画出一圈紫色方框；
+   该垂直滑块仅用于音量弹窗，去掉焦点框避免干扰。 */
+.sl-slider-vertical:focus-within { outline: 0; border-radius: 8px; }
 .sl-slider-vertical-disabled { opacity: .55; }
+/* 音量弹窗内的加减/静音按钮：彻底去掉悬停/聚焦/按压的灰底与阴影。
+   必须 !important：全屏播放器的 `.fullscreen-player .sl-button-icon:hover`
+   特异性更高，会给弹窗内的图标按钮重新画一层灰色 hover 底。 */
+.player-volume-popup .sl-button:hover:not(:disabled),
+.player-volume-popup .sl-button:focus,
+.player-volume-popup .sl-button:focus-visible,
+.player-volume-popup .sl-button:active:not(:disabled) {
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+/* 音量触发按钮用非 button 的 div，且不挂 M3 的 sl-button-icon 类，
+   从根上避开原生按压层与 .sl-button-icon:active 的灰底 !important 规则。
+   这里独立复刻图标按钮的尺寸/外观，并把图标色固定为工具区常态色。 */
+.fullscreen-tools > .volume-trigger-nonbutton {
+  width: 48px; height: 48px; flex: 0 0 48px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: transparent; color: var(--md-on-surface-variant);
+  cursor: pointer; outline: 0; border: 0; box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.volume-trigger-nonbutton .sl-icon { font-size: 20px; color: var(--md-on-surface-variant) !important; }
+.volume-trigger-nonbutton.pt-volume-active .sl-icon,
+.volume-trigger-nonbutton.pt-pressed .sl-icon,
+.volume-trigger-nonbutton:active .sl-icon,
+.volume-trigger-nonbutton:hover .sl-icon,
+.volume-trigger-nonbutton:focus .sl-icon { color: var(--md-on-surface-variant) !important; }
+.volume-trigger-nonbutton,
+.volume-trigger-nonbutton:hover,
+.volume-trigger-nonbutton:focus,
+.volume-trigger-nonbutton:focus-visible,
+.volume-trigger-nonbutton:active,
+.volume-trigger-nonbutton.pt-pressed,
+.volume-trigger-nonbutton.pt-volume-active {
+  background: transparent !important; background-color: transparent !important;
+  box-shadow: none !important; outline: 0 !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+.volume-trigger-disabled { opacity: .55; cursor: default; }
+@media (max-width: 599px) {
+  .fullscreen-tools > .volume-trigger-nonbutton { width: 40px; height: 40px; flex-basis: 40px; }
+}
+
 .sl-list-view { display: block; width: 100%; height: var(--miot-list-height); }
 /* 列表容器不画上边框：桌面由 .song-list-header 自己的底边线承担分隔；移动端表头
    隐藏，容器上再画一条横贯整宽的线会让第一行（常是“正在播放”）上方凭空多出一根
@@ -245,6 +258,14 @@ h1, h2, h3, p { margin: 0; }
 /* 同上：装饰只给 HTML 分支，别把 background/border 沾到原生 cupertino 输入框上。 */
 .search-bar input, .search-bar .sl-input { border: 0; background: transparent; color: var(--md-on-surface); }
 .song-list-empty { min-height: 220px; display: flex; align-items: center; justify-content: center; color: var(--md-on-surface-variant); text-align: center; }
+.song-list-empty .song-empty-online { display: none; }
+.song-list-empty .song-empty-ext-link { color: var(--md-primary); text-decoration: underline; cursor: pointer; }
+/* 手机端搜索无结果：原生列表空状态显示带扩展链接的提示（注入面板被原生列表盖住时兜底）。
+   桌面端保持原文案，新文案由注入层面板显示，避免两处重复。 */
+@media (max-width: 719px) {
+  .song-list-empty.song-empty-searching .song-empty-local { display: none; }
+  .song-list-empty.song-empty-searching .song-empty-online { display: inline; }
+}
 /* 行高必须**精确**等于 --miot-row-height，不能只给 min-height：MainPage 的虚拟列表
    靠 `行号 × 行高` 算占位条高度和 scrollTop，行高哪怕差 1px，滚到第 1900 行也会偏出
    十几屏（songloft-org/songloft-plugin-miot#96）。box-sizing 是全局 border-box，
@@ -299,18 +320,16 @@ h1, h2, h3, p { margin: 0; }
 .player-control-active { color: var(--md-primary); }
 .player-favorite-button { color: var(--md-on-surface); }
 .player-favorite-button.player-control-active { color: #f44336; }
-.player-favorite-button.player-control-active .sl-icon { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
 .player-control-button { color: var(--md-on-surface); }
 .player-tool-button { color: var(--md-on-surface-variant); }
-.material-symbols-outlined.sl-icon-material-player {
-  font-family: 'Material Icons Player';
-  font-feature-settings: normal;
-  -webkit-font-feature-settings: normal;
-}
-.material-symbols-outlined.sl-icon-ui {
-  font-family: 'Miot UI Icons';
-  font-feature-settings: normal;
-  -webkit-font-feature-settings: normal;
+.player-speed-button { border: 0; background: transparent; font-size: 15px; font-weight: 600; line-height: 1; color: var(--md-on-surface-variant); cursor: pointer; }
+.player-speed-button:disabled { cursor: default; }
+/* Lucide 内联 SVG 图标：默认 24px，size prop 通过内联 font-size 覆盖。
+   SVG 宽高用 1em，因此各处 .sl-icon{font-size} 规则继续生效。 */
+svg.sl-icon {
+  font-size: 24px;
+  line-height: 1;
+  flex: none;
 }
 .player-mini-progress { width: 100%; height: 2px; overflow: hidden; background: var(--md-surface-container-highest); }
 .player-mini-progress-active { height: 100%; background: var(--md-primary); }
@@ -321,9 +340,8 @@ h1, h2, h3, p { margin: 0; }
 .player-mode-option { width: 100%; height: 48px; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; background: transparent; color: var(--md-on-surface); font-size: 14px; text-align: left; }
 .player-mode-option:hover { background: var(--md-surface-container-highest); }
 .player-mode-option.selected { color: var(--md-primary); font-weight: 500; }
-.player-speed-button { border: 0; background: transparent; font-size: 13px; font-weight: 600; line-height: 1; color: var(--md-on-surface-variant); cursor: pointer; }
-.player-speed-button:disabled { cursor: default; }
 .player-speed-option-label { flex: 1; text-align: center; }
+.player-speed-popup .player-mode-option { padding: 8px 4px; justify-content: center; }
 .player-volume-popup { width: 64px; height: 280px; display: flex; flex-direction: column; align-items: center; padding: 12px 8px 8px; }
 .player-volume-value { color: var(--md-on-surface-variant); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .player-volume-slider-shell { width: 44px; min-height: 104px; flex: 1; display: flex; align-items: center; justify-content: center; overflow: visible; }
@@ -418,6 +436,10 @@ h1, h2, h3, p { margin: 0; }
 .setting-row-title, .setting-row-subtitle { overflow-wrap: anywhere; }
 .setting-row-title { font-size: 14px; }
 .setting-row-subtitle { margin-top: 2px; color: var(--md-on-surface-variant); font-size: 12px; line-height: 17px; }
+/* 联网搜索项：扩展安装说明与标题同排显示，不另起一行（飞牛音乐扩展可点开 GitHub） */
+.online-search-row .setting-row-copy { display: flex; align-items: baseline; flex-wrap: nowrap; column-gap: 5px; }
+.online-search-note { color: var(--md-on-surface-variant); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
+.online-search-note .online-search-ext-link { color: var(--md-primary); text-decoration: underline; cursor: pointer; }
 .setting-row-control { flex: 0 0 auto; }
 .form-body { min-width: 0; padding: 16px 20px; }
 /* 表单项之间由自身 margin 保持节奏，最后一项交给 form-body 的对称内边距收尾。
@@ -473,6 +495,15 @@ h1, h2, h3, p { margin: 0; }
 .captcha-img { display: block; max-width: 100%; height: auto; margin-bottom: 8px; border: 1px solid var(--md-outline-variant); border-radius: var(--md-radius-sm); background: #fff; }
 .qr-box p { margin-top: 8px; color: var(--md-on-surface-variant); }
 .result-pre { max-height: 220px; overflow: auto; margin: 12px 0 0; padding: 12px; border-radius: var(--md-radius-sm); background: var(--md-surface-container-high); color: var(--md-on-surface-variant); font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+.protocol-help { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--md-outline-variant); }
+.protocol-help summary { cursor: pointer; color: var(--md-on-surface-variant); font-size: 12px; }
+.protocol-help .result-pre { margin-top: 8px; }
+.platform-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.platform-chip { padding: 6px 14px; border: 1px solid var(--md-outline-variant); border-radius: var(--md-radius-md); background: transparent; color: var(--md-on-surface-variant); font-size: 13px; cursor: pointer; }
+.platform-chip:hover { border-color: var(--md-primary); }
+.platform-chip.active { background: var(--md-primary-container); color: var(--md-on-primary-container); border-color: var(--md-primary); }
+.source-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.source-platform { color: var(--md-primary); font-size: 13px; font-weight: 500; }
 .error-text { color: var(--md-error); font-size: 12px; }
 .status-panel { margin: 12px 20px 16px; padding: 12px; border-radius: var(--md-radius-md); background: var(--md-surface-container-high); }
 .status-panel-inset { margin-right: 0; margin-left: 0; }
@@ -580,6 +611,10 @@ h1, h2, h3, p { margin: 0; }
 .fullscreen-controls-desktop .control-primary.sl-button { width: 52px; height: 52px; border-radius: 50%; box-shadow: var(--md-shadow-2); }
 .fullscreen-tools { width: 100%; max-width: 420px; min-height: 48px; display: flex; align-items: center; justify-content: space-around; margin: 8px auto 0; }
 .fullscreen-tools > .player-popup-anchor, .fullscreen-tools > .sl-button-icon { width: 48px; height: 48px; }
+/* 工具区一排小图标统一视觉尺寸（Lucide 描边/实心已去除叠加描边）。
+   覆盖按钮与 popup 触发器内嵌图标，避免各自默认值造成大小不一。 */
+.fullscreen-tools .sl-button-icon .sl-icon,
+.fullscreen-tools > .player-popup-anchor .sl-icon { font-size: 20px; }
 
 @media (max-width: 599px) {
   :root { --miot-list-height: clamp(128px, calc(100vh - 248px), 100vh); }

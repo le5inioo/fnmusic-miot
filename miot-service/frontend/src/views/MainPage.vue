@@ -13,7 +13,7 @@ import SlSelect from '../ui/SlSelect.vue';
 import SlEmptyState from '../ui/SlEmptyState.vue';
 import { openSelect } from '../ui/selectState';
 import { navigation, openPage } from '../runtime';
-import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, lastPlayedSong, messageOf, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, resumePlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
+import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, lastPlayedSong, messageOf, notify, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, resumePlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
 import type { SelectOption, Song } from '../types';
 
 const playlistOptions = computed<SelectOption[]>(() => state.playlists.map((p) => ({ value: String(p.id), label: playlistLabel(p), searchText: p.name })));
@@ -275,6 +275,11 @@ watch(() => state.songSearch, (v) => {
   if (String(v || '').trim()) void ensureLibrarySongs();
 });
 async function removeSong(song: Song) {
+  // 在线音源由扩展提供、飞牛接口不支持删除：直接红底提示，不弹确认框也不发请求。
+  if (song.is_online) {
+    notify('在线歌单由音乐扩展提供，不支持删除歌曲', 'error');
+    return;
+  }
   const result = await confirmAction(
     '从歌单删除',
     `确定从当前歌单删除《${song.title || '未知歌曲'}》吗？`,
@@ -422,7 +427,10 @@ onUnmounted(() => {
           <div class="song-list-spacer" :style="{ height: `${leadSpacerHeight}px` }"></div>
           <SongRow v-for="(song, index) in renderedSongs" :key="song.id" :song="song" :index="windowStart + index" :removable="songRemovable" @play="play" @remove="removeSong" />
           <div class="song-list-spacer" :style="{ height: `${tailSpacerHeight}px` }"></div>
-          <div v-if="totalSongs === 0" class="song-list-empty">没有匹配的歌曲</div>
+          <div v-if="totalSongs === 0" class="song-list-empty" :class="{ 'song-empty-searching': !!state.songSearch }">
+            <span class="song-empty-local">没有匹配的歌曲</span>
+            <span class="song-empty-online">没有匹配的在线歌曲，需安装<a class="song-empty-ext-link" href="https://github.com/javycoder/fnos_music_ext" target="_blank" rel="noopener noreferrer">飞牛音乐扩展</a>或更换音源</span>
+          </div>
         </SlListView>
         <!-- 20 首以内没必要出滚动条，短列表用原生滚动更自然 -->
         <MiotScrollbar

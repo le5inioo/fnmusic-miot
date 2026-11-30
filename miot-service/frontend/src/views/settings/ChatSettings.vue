@@ -5,9 +5,10 @@ import type { ConnectionTestResult } from '../../../../src/chat/connection_test'
 import type { ChatConfig, ChatMemory, ChatTurn } from '../../../../src/chat/types';
 import { isDashScopeEndpoint } from '../../../../src/utils/ai_url';
 import { del, get, messageOf, post, put, query } from '../../api';
-import { confirmAction, deviceId, deviceName, deviceModelSuffix, managedDevices, notify, saveConfig, selectDevice, state } from '../../store';
+import { confirmAction, deviceId, deviceName, deviceModelSuffix, managedDevices, notify, selectDevice, state } from '../../store';
 import SectionCard from '../../ui/SectionCard.vue';
 import SettingRow from '../../ui/SettingRow.vue';
+import SlIcon from '../../ui/SlIcon.vue';
 import SlInput from '../../ui/SlInput.vue';
 import SlSwitch from '../../ui/SlSwitch.vue';
 import SlButton from '../../ui/SlButton.vue';
@@ -216,12 +217,12 @@ const safeAction = (run: () => Promise<void>) => { if (alive) void action(run); 
 <template>
   <fieldset class="chat-settings" :disabled="busy || !loaded">
     <p v-if="error" role="alert" class="chat-error">{{ error }}</p>
-    <SectionCard class="chat-dialog-card" title="AI 对话" icon="record_voice_over">
+    <SectionCard class="chat-dialog-card" title="AI 对话" icon="bot_message_square">
       <div class="form-body">
       <SettingRow title="启用 AI 对话"><SlSwitch :model-value="config.enabled" :disabled="!loaded || busy || immediateSaving" aria-label="启用 AI 对话" @update:model-value="setImmediateFlag('enabled', $event)" /></SettingRow>
       <p v-if="immediateSaving" role="status">正在保存开关……</p>
       <p v-if="immediateError" role="alert" class="chat-error">{{ immediateError }}</p>
-      <p v-if="!state.config.conversation_monitor_enabled">语音问答需要对话监听。<SlButton label="一并开启监听" variant="outlined" @click="safeAction(async () => { await saveConfig({ conversation_monitor_enabled: true }); })" /></p>
+      <div v-if="!state.config.conversation_monitor_enabled" class="dependency-hint"><SlIcon name="warning" :size="18" /><span>需要先开启“对话监听”才能使用 AI 对话。</span></div>
       <label class="chat-field">触发词（用顿号或逗号分隔）<SlInput v-model="triggers" aria-label="问答触发词" /></label>
       <SettingRow class="chat-divider-top" title="必须说触发词"><SlSwitch :model-value="config.require_trigger" :disabled="!loaded || busy || immediateSaving" aria-label="必须说触发词" @update:model-value="setImmediateFlag('require_trigger', $event)" /></SettingRow>
       <SettingRow title="不抢答设备控制指令"><SlSwitch :model-value="config.bypass_native_commands" :disabled="!loaded || busy || immediateSaving" aria-label="不抢答设备控制指令" @update:model-value="setImmediateFlag('bypass_native_commands', $event)" /></SettingRow>
@@ -261,7 +262,7 @@ const safeAction = (run: () => Promise<void>) => { if (alive) void action(run); 
     <SectionCard title="联网搜索与测试" icon="search">
       <div class="form-body">
       <label class="chat-field">连接方式<SlSelect v-model="config.api_protocol" :options="[{ value: 'chat_completions', label: '兼容模式（Chat Completions）' }, { value: 'responses', label: '搜索工具模式（Responses）' }]" aria-label="问答接口协议" searchable /></label>
-      <SettingRow title="联网搜索">
+      <SettingRow class="chat-divider-top" title="联网搜索">
         <SlSwitch :model-value="config.web_search_enabled" aria-label="联网搜索" @update:model-value="setWebSearch($event)" />
       </SettingRow>
       <div v-if="config.web_search_enabled && !webSearchAvailable" class="chat-search-help">
@@ -280,17 +281,12 @@ const safeAction = (run: () => Promise<void>) => { if (alive) void action(run); 
           <p v-else>请继续测试联网搜索，连接正常不代表已验证联网搜索。</p>
         </template>
         <template v-else>
-          <strong class="chat-error">测试未通过</strong>
-          <p class="chat-text">{{ connectionTest.error }}</p>
-          <p v-if="/401|403/.test(connectionTest.error || '')">请核对 API 密钥是否有效，以及账号是否有权使用此模型。</p>
-          <p v-else-if="/404|405/.test(connectionTest.error || '')">请核对服务地址。当前服务可能不支持此连接方式，可在「连接与模型」中切换后重试。</p>
-          <p v-else-if="/timed out|超时/i.test(connectionTest.error || '')">请检查网络，尝试响应更快的模型，或在「连接与模型」中调整超时时间。</p>
-          <p v-else>请检查服务地址、密钥和模型；需要调整连接方式时请检查「连接与模型」。</p>
+          <strong class="chat-error">测试未通过：<template v-if="/401|403/.test(connectionTest.error || '')">请核对 API 密钥是否有效，以及账号是否有权使用此模型。</template><template v-else-if="/404|405/.test(connectionTest.error || '')">请核对服务地址。当前服务可能不支持此连接方式，可在「连接与模型」中切换后重试。</template><template v-else-if="/timed out|超时/i.test(connectionTest.error || '')">请检查网络，尝试响应更快的模型，或在「连接与模型」中调整超时时间。</template><template v-else>请检查服务地址、密钥和模型；需要调整连接方式时请检查「连接与模型」。</template></strong>
         </template>
       </div>
       </div>
     </SectionCard>
-    <SectionCard title="角色与对话行为" icon="auto_awesome">
+    <SectionCard title="角色与对话行为" icon="messages_square">
       <div class="form-body">
       <label class="chat-field">角色提示词<textarea v-model="config.system_prompt" class="sl-input chat-textarea" aria-label="角色提示词" maxlength="4000"></textarea></label>
       <div class="field-grid city-followup-row">

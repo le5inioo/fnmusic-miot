@@ -26,7 +26,8 @@ import { createCompatHandler } from '../adapter/compat.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const execFileAsync = promisify(execFile);
 
-// fnmusic-ext keeps credentials in /repo/.env (bind-mounted into the container).
+// 正式部署由 systemd 注入 MIOT_ENV_FILE，指向 appdata 下的持久 .env；
+// 手工运行时回退到仓库目录，方便本地开发。
 function loadEnvFile(file) {
   if (!file || !fs.existsSync(file)) return;
   for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
@@ -38,7 +39,7 @@ function loadEnvFile(file) {
     if (!process.env[m[1]]) process.env[m[1]] = v;
   }
 }
-loadEnvFile(process.env.MIOT_ENV_FILE);
+loadEnvFile(process.env.MIOT_ENV_FILE || path.join(ROOT, '.env'));
 if (!process.env.FNMUSIC_USERNAME && process.env.FNMUSIC_IMPORT_USERNAME) {
   process.env.FNMUSIC_USERNAME = process.env.FNMUSIC_IMPORT_USERNAME;
 }

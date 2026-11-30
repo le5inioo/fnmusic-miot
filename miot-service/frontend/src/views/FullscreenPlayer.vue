@@ -166,6 +166,11 @@ async function removeCurrentSong(): Promise<void> {
   const song = state.player.current_song;
   const playlistId = currentPlaylistId.value;
   if (!song || playlistId <= 0) return;
+  // 在线音源由扩展提供、飞牛接口不支持删除：直接红底提示，不弹确认框也不发请求。
+  if (song.is_online) {
+    notify('在线歌单由音乐扩展提供，不支持删除歌曲', 'error');
+    return;
+  }
   const result = await confirmAction(
     '删除当前歌曲',
     `确定从当前歌单删除《${song.title || '未知歌曲'}》吗？`,
@@ -454,7 +459,7 @@ watch(() => navigation.playerPage, showMobilePage);
           />
 
           <div class="fullscreen-controls fullscreen-controls-desktop">
-            <SlButton variant="icon" icon="skip_previous" player-icon :icon-size="26" class="player-control-button" title="上一首" :disabled="state.playerBusy" @click="playerCommand('/player/previous')" />
+            <SlButton variant="icon" icon="skip_previous" player-icon :icon-size="22" class="player-control-button" title="上一首" :disabled="state.playerBusy" @click="playerCommand('/player/previous')" />
             <SlButton
               class="control-primary"
               variant="filled"
@@ -465,7 +470,7 @@ watch(() => navigation.playerPage, showMobilePage);
               :disabled="state.playerBusy"
               @click="playerCommand('/player/toggle')"
             />
-            <SlButton variant="icon" icon="skip_next" player-icon :icon-size="26" class="player-control-button" title="下一首" :disabled="state.playerBusy" @click="playerCommand('/player/next')" />
+            <SlButton variant="icon" icon="skip_next" player-icon :icon-size="22" class="player-control-button" title="下一首" :disabled="state.playerBusy" @click="playerCommand('/player/next')" />
           </div>
 
           <div class="fullscreen-controls fullscreen-controls-mobile">
@@ -475,7 +480,7 @@ watch(() => navigation.playerPage, showMobilePage);
               :disabled="state.playerBusy"
               @change="setPlayMode"
             />
-            <SlButton variant="icon" icon="skip_previous" player-icon :icon-size="38" class="player-control-button" title="上一首" :disabled="state.playerBusy" @click="playerCommand('/player/previous')" />
+            <SlButton variant="icon" icon="skip_previous" player-icon :icon-size="32" class="player-control-button" title="上一首" :disabled="state.playerBusy" @click="playerCommand('/player/previous')" />
             <SlButton
               class="control-primary"
               variant="filled"
@@ -486,7 +491,7 @@ watch(() => navigation.playerPage, showMobilePage);
               :disabled="state.playerBusy"
               @click="playerCommand('/player/toggle')"
             />
-            <SlButton variant="icon" icon="skip_next" player-icon :icon-size="38" class="player-control-button" title="下一首" :disabled="state.playerBusy" @click="playerCommand('/player/next')" />
+            <SlButton variant="icon" icon="skip_next" player-icon :icon-size="32" class="player-control-button" title="下一首" :disabled="state.playerBusy" @click="playerCommand('/player/next')" />
             <SlButton
               class="player-favorite-button"
               variant="icon"
@@ -532,6 +537,7 @@ watch(() => navigation.playerPage, showMobilePage);
             <PlayerSleepTimerPopup
               :status="sleepTimer"
               popup-id="full-sleep-timer"
+              :icon-size="19"
               :disabled="!state.currentAccountId || !state.currentDeviceId"
               :busy="sleepTimerBusy"
               :is-live="!!state.player.current_song?.is_live"
@@ -539,12 +545,9 @@ watch(() => navigation.playerPage, showMobilePage);
               @set="setSleepTimer"
               @cancel="cancelSleepTimer"
             />
-            <!-- 唯独这个按钮不带 player-icon：material-icons-player.otf 是子集字体，
-                 只含播放器语义图标（play/pause/skip/volume/…），不含 delete 字形；
-                 强行用会 fallback 成字面文本渲染不出图标。走 Miot UI Icons 的 delete
-                 (0xE92E)，与 SongRow 的删除按钮字形一致。 -->
-            <SlButton variant="icon" icon="delete" class="player-tool-button player-tool-danger" title="从歌单删除" :disabled="!canRemoveCurrent" @click="removeCurrentSong" />
-            <SlButton variant="icon" icon="stop" player-icon class="player-tool-button player-tool-stop" title="停止播放" :disabled="state.playerBusy" @click="playerCommand('/player/stop')" />
+            <!-- 删除按钮用 Lucide 的 trash 字形，与 SongRow 的删除按钮一致。 -->
+            <SlButton variant="icon" icon="delete" :icon-size="18" class="player-tool-button player-tool-danger" title="从歌单删除" :disabled="!canRemoveCurrent" @click="removeCurrentSong" />
+            <SlButton variant="icon" icon="stop" player-icon :icon-size="18" class="player-tool-button player-tool-stop" title="停止播放" :disabled="state.playerBusy" @click="playerCommand('/player/stop')" />
           </div>
         </div>
       </div>

@@ -946,9 +946,15 @@ export function registerPlaylistHandlers(
         return jsonResponse({ success: false, error: 'song_id is required' });
       }
 
-      // 1) 从歌单删除。临时歌单没有持久化记录，跳过 bridge；bridge 内部把
-      // 「歌曲本不在歌单里」当幂等成功，重复点击不会报错。
-      if (!isTempPlaylistId(playlistId)) {
+      // 1) 从歌单删除。以下两类跳过 bridge：
+      //    - 临时歌单没有持久化记录；
+      //    - 虚拟歌单（id >= 2000000000，如「全部歌曲」）是曲库的只读视图，
+      //      没有可移除的成员，adapter 对它会抛「只读」错误。
+      // 搜索结果的「从曲库永久删除」正是走虚拟全库歌单 + from_library=true，
+      // 若在这里抛错就永远走不到第 3 步的物理删除。bridge 内部把「歌曲本不在
+      // 歌单里」当幂等成功，跳过同样安全，重复点击不会报错。
+      const VIRTUAL_ID_BASE = 2_000_000_000;
+      if (!isTempPlaylistId(playlistId) && playlistId < VIRTUAL_ID_BASE) {
         await songloft.playlists.removeSongs(playlistId, [songId]);
       }
 

@@ -5,8 +5,6 @@
 
 import type {
   PluginConfig,
-  ExternalSearchSource,
-  SearchProviderRegistration,
   AccountConfig,
   DeviceConfig,
   DeviceGroup,
@@ -33,12 +31,8 @@ const STORAGE_KEY_VOICE_COMMANDS = 'voice_commands';
 const STORAGE_KEY_SCHEDULED_TASKS = 'scheduled_tasks';
 const STORAGE_KEY_SCHEDULE_LOGS = 'schedule_logs';
 const STORAGE_KEY_AI_CONFIG = 'ai_config';
-const STORAGE_KEY_SEARCH_PROVIDERS = 'search_provider_registry';
 const STORAGE_KEY_DEVICE_GROUPS = 'device_groups';
 const STORAGE_KEY_PLAYLIST_PROGRESS = 'playlist_progress';
-
-/** 搜索源候选注册默认搜索子路径 */
-const DEFAULT_SEARCH_PATH = '/api/search/topone';
 
 /** 日志最大条数（环形缓冲） */
 const MAX_SCHEDULE_LOGS = 200;
@@ -100,13 +94,6 @@ function defaultPluginConfig(): PluginConfig {
     radio_force_mp3: false,
     volume_normalize: false,
     song_transition_offset: 0,
-    external_search_enabled: false,
-    external_search_url: '',
-    external_search_token: '',
-    external_search_sources: [],
-    external_search_playlist_id: '',
-    external_search_timeout: 6,
-    external_search_no_import: false,
     fnmusic_local_search_enabled: true,
     fnmusic_online_search_enabled: true,
     search_priority: 'parallel',
@@ -114,6 +101,7 @@ function defaultPluginConfig(): PluginConfig {
     music_api_model_enabled: [],
     indicator_light_enabled: true,
     default_cover_id: '1732418460076477549',
+    default_cover_url: '',
     touchscreen_lyrics_enabled: false,
     interrupt_tts_hint_enabled: false,
     interrupt_tts_hint_text: '正在搜索，请稍候',
@@ -242,52 +230,7 @@ export class ConfigManager {
       await this.save(STORAGE_KEY_CONFIG, stored);
       this.configCache = Promise.resolve(stored);
     }
-    // 旧单值外部搜索源迁移：sources 为空时合成为 legacy 源
-    merged.external_search_sources = this.normalizeSearchSources(merged);
-    // 旧单值字段（external_search_url/token，已 @deprecated）一次性别名迁移落盘：
-    // 只要存储里还残留旧字段就清空并写回，否则配置页删除「已迁移的搜索源」后，
-    // 下一次 getConfig 又会从残留旧字段重新合成出该源——表现为删了还冒出来、
-    // 只剩一个源时「删不掉必须保留一个」。合成源写入数组后成为真实条目，可正常删除。
-    if ((merged.external_search_url || '').trim()) {
-      const next: Partial<PluginConfig> = {
-        ...stored,
-        external_search_url: '',
-        external_search_token: '',
-        external_search_sources: merged.external_search_sources,
-      };
-      await this.save(STORAGE_KEY_CONFIG, next);
-      this.configCache = Promise.resolve(next);
-    }
     return merged;
-  }
-
-  /**
-   * 归一化外部搜索源列表：清洗数组；若数组为空但存在旧单值配置，则迁移为单元素列表。
-   */
-  private normalizeSearchSources(cfg: PluginConfig): ExternalSearchSource[] {
-    const arr = Array.isArray(cfg.external_search_sources) ? cfg.external_search_sources : [];
-    const valid = arr
-      .filter((s) => s && typeof s.url === 'string')
-      .map((s) => ({
-        id: s.id || `src_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        name: typeof s.name === 'string' ? s.name : '',
-        url: (s.url || '').trim(),
-        token: typeof s.token === 'string' ? s.token.trim() : '',
-        enabled: s.enabled !== false,
-      }))
-      .filter((s) => s.url !== '');
-    if (valid.length > 0) return valid;
-    const legacyUrl = (cfg.external_search_url || '').trim();
-    if (legacyUrl) {
-      return [{
-        id: 'legacy',
-        name: '已迁移的搜索源',
-        url: legacyUrl,
-        token: (cfg.external_search_token || '').trim(),
-        enabled: true,
-      }];
-    }
-    return [];
   }
 
   /** 保存插件全局配置 */
@@ -527,49 +470,6 @@ export class ConfigManager {
       throw new Error(`Webhook not found: ${webhookId}`);
     }
     await this.saveWebhooks(filtered);
-  }
-
-  // ===== 搜索源候选注册表（其他插件经 comm 注册） =====
-
-  /** 获取所有已注册的搜索源候选 */
-  async getSearchProviders(): Promise<SearchProviderRegistration[]> {
-    return this.load<SearchProviderRegistration[]>(STORAGE_KEY_SEARCH_PROVIDERS, []);
-  }
-
-  /**
-   * 注册/更新一个搜索源候选（按 entryPath 幂等去重覆盖）。
-   * entryPath 由调用方以宿主可信 from 传入，不接受 payload 伪造。
-   */
-  async upsertSearchProvider(reg: SearchProviderRegistration): Promise<void> {
-    const entryPath = (reg.entryPath || '').trim();
-    if (!entryPath) {
-      throw new Error('search provider entryPath is required');
-    }
-    const normalized: SearchProviderRegistration = {
-      entryPath,
-      name: (reg.name || '').trim() || entryPath,
-      searchPath: (reg.searchPath || '').trim() || DEFAULT_SEARCH_PATH,
-      icon: typeof reg.icon === 'string' ? reg.icon.trim() : undefined,
-    };
-    const providers = await this.getSearchProviders();
-    const idx = providers.findIndex(p => p.entryPath === entryPath);
-    if (idx === -1) {
-      providers.push(normalized);
-    } else {
-      providers[idx] = normalized;
-    }
-    await this.save(STORAGE_KEY_SEARCH_PROVIDERS, providers);
-  }
-
-  /** 注销一个搜索源候选（按 entryPath，不存在则静默） */
-  async removeSearchProvider(entryPath: string): Promise<void> {
-    const key = (entryPath || '').trim();
-    if (!key) return;
-    const providers = await this.getSearchProviders();
-    const filtered = providers.filter(p => p.entryPath !== key);
-    if (filtered.length !== providers.length) {
-      await this.save(STORAGE_KEY_SEARCH_PROVIDERS, filtered);
-    }
   }
 
   // ===== 语音口令 =====

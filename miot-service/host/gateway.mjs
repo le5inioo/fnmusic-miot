@@ -222,7 +222,10 @@ function redact(value) {
 
 export function createGatewayDiscovery({ cfg, log = console }) {
   const lanIps = localIPv4s();
-  const envFile = process.env.MIOT_ENV_FILE || path.join(REPO_ROOT, '.env');
+  const envFile = process.env.MIOT_ENV_FILE
+    || (process.env.FNMUSIC_MIOT_DATA_ROOT
+        ? path.join(path.dirname(process.env.FNMUSIC_MIOT_DATA_ROOT), '.env')
+        : path.join(REPO_ROOT, '.env'));
   const selfPorts = new Set([
     parsePort(process.env.MIOT_PORT), parsePort(process.env.MIOT_PUBLIC_PORT),
     parsePort(process.env.MIOT_UPSTREAM_PORT), parsePort(process.env.FNMUSIC_MIOT_CONSOLE_PORT),

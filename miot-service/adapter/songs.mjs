@@ -33,10 +33,12 @@ const isVirtualPlaylistId = (id) => Number(id) >= VIRTUAL_ID_BASE;
 
 // 官方 /search/track 会忽略 size 参数、一次返回整库（实测 80 KB+）。先截断再
 // register，否则一次搜索就把全库曲目灌进 songById 缓存，纯官方模式下尤其明显。
-// 语音点播的兜底搜索走这里：size 要覆盖 fnmusic-ext 合并进同页的在线结果，
+// 语音点播兜底与面板搜索共用：size 要覆盖 fnmusic-ext 合并进同页的在线结果，
 // 上限则防止官方忽略 size 时把几百首全灌进内存。
-const SEARCH_PAGE_SIZE = 30;
-const MAX_SEARCH_RESULTS = 50;
+// 2026-11-30：在线结果最多 20 条；本地放宽到 50 条，由面板默认折叠到 10 条。
+const SEARCH_PAGE_SIZE = 60;
+const MAX_ONLINE_RESULTS = 20;
+const MAX_LOCAL_RESULTS = 50;
 
 // fnmusic-ext 注入的在线虚拟歌单统一以 "online:" 开头。扩展不在位时把它们
 // 从下拉里摘掉，避免用户选到一个必然为空、也取不到流的条目。
@@ -341,13 +343,18 @@ export function createMusicAdapter({ fn, storage, log, cfg }) {
       const data = await fn.search(q, SEARCH_PAGE_SIZE);
       const out = [];
       const seen = new Set();
+      let onlineCount = 0;
+      let localCount = 0;
       for (const row of rowsOf(data)) {
-        if (out.length >= MAX_SEARCH_RESULTS) break;
+        const isOnline = row?.is_online === true || row?.isOnline === true;
+        // 在线音源最多 20 条；本地曲库放宽到 50 条，面板端默认折叠到 10 条。
+        if (isOnline ? onlineCount >= MAX_ONLINE_RESULTS : localCount >= MAX_LOCAL_RESULTS) continue;
         const guid = String(row?.guid ?? row?.trackGUID ?? row?.track_guid ?? '');
         if (guid && seen.has(guid)) continue;
         const song = register(row);
         if (!song) continue;
         if (guid) seen.add(guid);
+        if (isOnline) onlineCount++; else localCount++;
         out.push(song);
       }
       return out;
@@ -481,6 +488,13 @@ export function createMusicAdapter({ fn, storage, log, cfg }) {
         favoriteCountAt = 0;
       } else {
         const fnId = fnPlaylistByMiotId.get(Number(id));
+        // 在线歌单（如「QQ热歌榜」）是 fnmusic-ext 注入的只读虚拟歌单，guid 形如
+        // online:playlist:...。飞牛官方 /playlist/remove-track 只认真实歌单 guid，
+        // 传这种虚拟 guid 会返回 code=100002 invalid arguments。这里提前拦截，
+        // 给用户友好中文提示，而不是透传飞牛的技术错误码。
+        if (isOnlinePlaylistGuid(fnId)) {
+          throw new Error('在线歌单由音乐扩展提供，不支持删除歌曲');
+        }
         if (fnId !== undefined) await fn.removePlaylistTracks(fnId, guids);
       }
     },

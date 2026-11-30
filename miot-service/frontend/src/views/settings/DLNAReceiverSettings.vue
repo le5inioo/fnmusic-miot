@@ -71,7 +71,7 @@ onUnmounted(() => { disposed = true; if (timer !== null) clearTimeout(timer); })
 </script>
 
 <template>
-  <SectionCard title="DLNA 接收器" icon="speaker_group">
+  <SectionCard title="DLNA 接收器" icon="cast">
     <SettingRow title="插件 DLNA 总开关">
       <SlSwitch v-model="form.enabled" :disabled="saving || (!status?.host_supported && !form.enabled)" aria-label="启用 DLNA 接收器" />
     </SettingRow>

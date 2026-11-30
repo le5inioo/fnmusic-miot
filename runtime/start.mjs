@@ -15,7 +15,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const ENV_FILE = path.join(ROOT, '.env');
+// 正式部署由 systemd 注入 MIOT_ENV_FILE，指向 appdata 下的持久 .env；
+// 仅手工运行时才回退到仓库目录，便于本地开发。
+const ENV_FILE = process.env.MIOT_ENV_FILE || path.join(ROOT, '.env');
 const LOG_MAX = 5 * 1024 * 1024;
 
 function loadEnvFile(file) {

@@ -12,6 +12,8 @@ const props = defineProps<{
   disabled?: boolean;
   isLive?: boolean;
   busy?: boolean;
+  // 触发按钮图标尺寸（全屏工具区需要比默认小一档）；不传则走 SlButton 默认。
+  iconSize?: number;
 }>();
 const emit = defineEmits<{
   refresh: [];
@@ -127,6 +129,7 @@ function cancel(): void {
       variant="icon"
       :icon="status.active ? 'alarm_on' : 'alarm'"
       player-icon
+      :icon-size="iconSize"
       class="player-tool-button"
       :title="title"
       :disabled="disabled"

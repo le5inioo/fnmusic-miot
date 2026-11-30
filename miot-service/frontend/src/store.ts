@@ -1,6 +1,7 @@
 import type { ChatStatus } from '../../src/chat/types';
 import { computed, reactive } from 'vue';
 import { del, get, hostRequest, messageOf, pluginWebSocketUrl, post, query } from './api';
+import { navigation } from './runtime';
 import type {
   Account,
   AccountDevices,
@@ -17,7 +18,6 @@ import type {
   PlayMode,
   ScheduleLog,
   ScheduledTask,
-  SearchProvider,
   Song,
   VoiceCommand,
   Webhook,
@@ -41,13 +41,6 @@ const defaultConfig: MiotConfig = {
   volume_normalize: false,
   song_transition_offset: 0,
   max_song_index: 10000,
-  external_search_enabled: false,
-  external_search_url: '',
-  external_search_token: '',
-  external_search_sources: [],
-  external_search_playlist_id: '',
-  external_search_timeout: 6,
-  external_search_no_import: false,
   fnmusic_local_search_enabled: true,
   fnmusic_online_search_enabled: true,
   search_priority: 'parallel',
@@ -65,6 +58,7 @@ const defaultConfig: MiotConfig = {
   smart_resume_timeout: 30,
   hourly_chime_resume_enabled: false,
   default_cover_id: '',
+  default_cover_url: '',
   touchscreen_lyrics_enabled: false,
   ai_config: {},
 };
@@ -141,7 +135,6 @@ export const state = reactive({
   memoryEntities: [] as MemoryEntity[],
   memoryUnclassified: [] as Array<Record<string, unknown>>,
   memoryAmbiguous: [] as Array<Record<string, unknown>>,
-  searchProviders: [] as SearchProvider[],
   aiModels: [] as Array<{ id: string; ownedBy?: string }>,
   aiModelLoading: false,
   aiModelError: '' as string,
@@ -323,7 +316,6 @@ export async function loadConfig(): Promise<void> {
     ...defaultConfig,
     ...(config || {}),
     suggested_addresses: Array.isArray(config?.suggested_addresses) ? config.suggested_addresses : [],
-    external_search_sources: Array.isArray(config?.external_search_sources) ? config.external_search_sources : [],
     music_api_model_disabled: Array.isArray(config?.music_api_model_disabled) ? config.music_api_model_disabled : [],
     music_api_model_enabled: Array.isArray(config?.music_api_model_enabled) ? config.music_api_model_enabled : [],
     music_api_model_defaults: Array.isArray(config?.music_api_model_defaults) ? config.music_api_model_defaults : [],
@@ -956,11 +948,6 @@ export async function clearMemory(): Promise<void> {
   await del('/memory/all');
   await loadMemory();
   notify('语音记忆已清空', 'success');
-}
-
-export async function loadSearchProviders(): Promise<void> {
-  const result = await get<SearchProvider[] | { providers?: SearchProvider[] }>('/search-providers').catch(() => []);
-  state.searchProviders = Array.isArray(result) ? result : result.providers || [];
 }
 
 /** 从 AI provider 拉取模型列表（同时预检 API 连通性） */

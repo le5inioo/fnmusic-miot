@@ -5,6 +5,7 @@ import SettingRow from '../../ui/SettingRow.vue';
 import SlButton from '../../ui/SlButton.vue';
 import SlIcon from '../../ui/SlIcon.vue';
 import SlInput from '../../ui/SlInput.vue';
+import SlSelect from '../../ui/SlSelect.vue';
 import SlSwitch from '../../ui/SlSwitch.vue';
 import VoiceSectionNav from './voice/VoiceSectionNav.vue';
 import { del, post, pluginWebSocketUrl } from '../../api';
@@ -19,19 +20,20 @@ import {
   managedDevices,
   messageOf,
   notify,
+  playlistLabel,
   refreshIndex,
   saveConfig,
   saveVoiceCommands,
   state,
 } from '../../store';
-import type { MemoryEntity, VoiceCommand } from '../../types';
+import type { MemoryEntity, SelectOption, VoiceCommand } from '../../types';
 
 const voicePanel = ref<VoicePanel>('listen');
 const voicePanels: Array<{ id: VoicePanel; title: string; subtitle: string; icon: string }> = [
-  { id: 'listen', title: '监听', subtitle: '对话与索引', icon: 'record_voice_over' },
+  { id: 'listen', title: '监听', subtitle: '对话与索引', icon: 'ear' },
   { id: 'commands', title: '口令', subtitle: '规则与测试', icon: 'mic' },
   { id: 'memory', title: '记忆', subtitle: '命中与歧义', icon: 'memory' },
-  { id: 'intelligence', title: '搜索', subtitle: '飞牛音乐搜索', icon: 'auto_awesome' },
+  { id: 'intelligence', title: '搜索', subtitle: '飞牛音乐搜索', icon: 'search' },
 ];
 
 type VoicePanel = 'listen' | 'commands' | 'memory' | 'intelligence';
@@ -90,6 +92,7 @@ const parameterLabels: Record<string, string> = {
   add: '收藏',
   remove: '取消收藏',
 };
+
 const pollInterval = ref(String(state.config.conversation_poll_interval));
 const maxIndex = ref(String(state.config.max_song_index));
 const maxMemory = ref(String(state.config.voice_memory_max_records));
@@ -394,7 +397,7 @@ async function deleteMemoryRecord(id?: string): Promise<void> {
   <VoiceSectionNav v-model="voicePanel" :panels="voicePanels" />
 
   <div v-show="voicePanel === 'listen'" class="voice-panel" data-voice-panel="listen">
-  <SectionCard title="对话监听" icon="record_voice_over">
+  <SectionCard title="对话监听" icon="ear">
     <template #actions>
       <span v-if="state.config.conversation_monitor_enabled" class="conversation-status-dots">
         <span class="status-dot" :class="conversationSocket ? 'is-ok' : 'is-info'" :title="conversationSocket ? 'WebSocket 已连接' : '轮询回落中'" />
@@ -447,10 +450,10 @@ async function deleteMemoryRecord(id?: string): Promise<void> {
 
   <div v-show="voicePanel === 'commands'" class="voice-panel" data-voice-panel="commands">
   <SectionCard title="语音口令" icon="mic">
-    <SettingRow title="启用语音口令" :subtitle="state.config.conversation_monitor_enabled ? '' : '需要先开启对话监听'">
+    <SettingRow title="启用语音口令">
       <SlSwitch aria-label="启用语音口令" :model-value="state.config.voice_command_enabled" :disabled="!state.config.conversation_monitor_enabled" @update:model-value="setVoiceEnabled" />
     </SettingRow>
-    <div v-if="!state.config.conversation_monitor_enabled" class="dependency-hint"><SlIcon name="warning" :size="18" /><span>需要先开启"对话监听"才能使用语音口令。</span></div>
+    <div v-if="!state.config.conversation_monitor_enabled" class="dependency-hint"><SlIcon name="warning" :size="18" /><span>需要先开启“对话监听”才能使用语音口令。</span></div>
     <div class="form-body">
       <button type="button" class="advanced-toggle" @click="voiceCommandsExpanded = !voiceCommandsExpanded">
         <span>{{ voiceCommandsExpanded ? '收起语音口令配置' : '展开语音口令配置' }}</span>
@@ -523,7 +526,12 @@ async function deleteMemoryRecord(id?: string): Promise<void> {
   <div v-show="voicePanel === 'intelligence'" class="voice-panel" data-voice-panel="intelligence">
   <SectionCard title="飞牛音乐搜索" icon="search">
     <SettingRow title="音乐库搜索"><SlSwitch aria-label="音乐库搜索" :model-value="state.config.fnmusic_local_search_enabled" @update:model-value="setSwitch('fnmusic_local_search_enabled', $event)" /></SettingRow>
-    <SettingRow title="联网搜索"><SlSwitch aria-label="联网搜索" :model-value="state.config.fnmusic_online_search_enabled" @update:model-value="setSwitch('fnmusic_online_search_enabled', $event)" /></SettingRow>
+    <SettingRow class="online-search-row" title="联网搜索">
+      <template #detail>
+        <span class="online-search-note">（需要安装<a class="online-search-ext-link" href="https://github.com/javycoder/fnos_music_ext" target="_blank" rel="noopener noreferrer">飞牛音乐扩展</a>）</span>
+      </template>
+      <SlSwitch aria-label="联网搜索" :model-value="state.config.fnmusic_online_search_enabled" @update:model-value="setSwitch('fnmusic_online_search_enabled', $event)" />
+    </SettingRow>
   </SectionCard>
 
   </div>

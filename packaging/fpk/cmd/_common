@@ -33,6 +33,14 @@ MIOT_LOG_DIR="${MIOT_DATA_ROOT}/logs"
 FNMUSIC_MIOT_LOG="${TRIM_PKGVAR:-/tmp}/fnmusic-miot.log"
 mkdir -p "$(dirname "${FNMUSIC_MIOT_LOG}")" 2>/dev/null || true
 
+# .env 的唯一数据源放在 appdata 根目录（TRIM_PKGVAR 的父目录），不随
+# 应用目录卸载消失；repo/.env 仅作为老版本迁移来源，不再作为运行期数据源。
+MIOT_APPDATA_ROOT="$(cd "${MIOT_DATA_ROOT}/.." 2>/dev/null && pwd)"
+[ -n "${MIOT_APPDATA_ROOT}" ] || MIOT_APPDATA_ROOT="$(dirname "${MIOT_DATA_ROOT}")"
+MIOT_ENV_FILE="${MIOT_APPDATA_ROOT}/.env"
+MIOT_LEGACY_ENV_FILE="${MIOT_REPO_DIR}/.env"
+mkdir -p "${MIOT_APPDATA_ROOT}" 2>/dev/null || true
+
 # 应用中心安装失败会回滚删除 TRIM_PKGVAR，fnmusic-miot.log 会一起消失。
 # 过程输出同时追加到这份不随回滚删除的日志。
 if [ -z "${FNMUSIC_MIOT_DURABLE_LOG:-}" ]; then
@@ -44,6 +52,27 @@ fi
 mkdir -p "$(dirname "${FNMUSIC_MIOT_DURABLE_LOG}")" 2>/dev/null || true
 touch "${FNMUSIC_MIOT_DURABLE_LOG}" 2>/dev/null || true
 chmod a+r "${FNMUSIC_MIOT_DURABLE_LOG}" 2>/dev/null || true
+
+# 把老版本 repo/.env 迁移到 appdata；幂等，两份都存在时以 appdata 为准。
+# 保留旧文件不删，便于回滚；应用目录卸载时它会被系统一并清掉。
+fnmusic_miot_prepare_env_file() {
+    mkdir -p "${MIOT_APPDATA_ROOT}" 2>/dev/null || true
+    if [ "${MIOT_ENV_FILE}" != "${MIOT_LEGACY_ENV_FILE}" ] \
+       && [ ! -f "${MIOT_ENV_FILE}" ] && [ -f "${MIOT_LEGACY_ENV_FILE}" ]; then
+        cp -a "${MIOT_LEGACY_ENV_FILE}" "${MIOT_ENV_FILE}" 2>> "${FNMUSIC_MIOT_LOG}" || true
+        echo "[fnmusic-miot] 已迁移 .env：${MIOT_LEGACY_ENV_FILE} -> ${MIOT_ENV_FILE}" >> "${FNMUSIC_MIOT_LOG}"
+    fi
+    [ -f "${MIOT_ENV_FILE}" ] || : > "${MIOT_ENV_FILE}" 2>/dev/null || true
+}
+
+fnmusic_miot_keep_dir() {
+    local vol=""
+    vol="$(readlink -f "${FNMUSIC_MIOT_APP_ROOT}/target" 2>/dev/null | sed -n 's#^\(/vol[0-9]\+/\).*#\1#p')"
+    [ -n "${vol}" ] || vol="$(readlink -f "${MIOT_DATA_ROOT}" 2>/dev/null | sed -n 's#^\(/vol[0-9]\+/\).*#\1#p')"
+    vol="${vol:-/vol1/}"
+    case "${vol}" in */) ;; *) vol="${vol}/" ;; esac
+    printf '%s' "${FNMUSIC_MIOT_KEEP_DIR:-${vol}fnmusic-miot-data}"
+}
 
 fnmusic_miot_fail() {
     if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
@@ -104,7 +133,7 @@ fnmusic_miot_fail_from_log() {
 # 最后才退回 PATH 里的 node。返回绝对路径；找不到返回空串。
 # ------------------------------------------------------------------------------
 fnmusic_miot_env_get() {
-    local key="$1" file="${MIOT_REPO_DIR}/.env"
+    local key="$1" file="${MIOT_ENV_FILE}"
     [ -f "${file}" ] || return 0
     grep -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "${file}" 2>/dev/null \
         | tail -n1 | cut -d= -f2- \
@@ -165,7 +194,8 @@ fnmusic_miot_write_unit() {
     [ -f "${tpl}" ] || return 1
     [ -n "${MIOT_REPO_DIR}" ] || return 1
     tmp="$(mktemp 2>/dev/null || echo /tmp/fnmusic-miot.unit.$$)"
-    sed -e "s#@REPO@#${MIOT_REPO_DIR}#g" -e "s#@NODE@#${node_bin}#g" "${tpl}" > "${tmp}" || return 1
+    sed -e "s#@REPO@#${MIOT_REPO_DIR}#g" -e "s#@NODE@#${node_bin}#g" \
+        -e "s#@ENVFILE@#${MIOT_ENV_FILE}#g" "${tpl}" > "${tmp}" || return 1
     install -m 0644 "${tmp}" "${MIOT_UNIT_PATH}" || { rm -f "${tmp}"; return 1; }
     rm -f "${tmp}"
     systemctl daemon-reload >/dev/null 2>&1 || true
@@ -304,7 +334,7 @@ fnmusic_miot_port_owner() {
 # 让 env_setup 自动挑选空闲端口，避免安装直接失败。
 fnmusic_miot_check_ports_preinstall() {
     local cp cport pid comm cgroup known=1 fresh=0
-    if [ ! -f "${MIOT_REPO_DIR}/.env" ] || ! grep -qE '^[[:space:]]*(export[[:space:]]+)?MIOT_PORT=' "${MIOT_REPO_DIR}/.env"; then
+    if [ ! -f "${MIOT_ENV_FILE}" ] || ! grep -qE '^[[:space:]]*(export[[:space:]]+)?MIOT_PORT=' "${MIOT_ENV_FILE}"; then
         fresh=1
     fi
     cp="$(fnmusic_miot_control_port)"
@@ -323,7 +353,7 @@ fnmusic_miot_check_ports_preinstall() {
                 continue
             fi
             echo "[fnmusic-miot] 端口 ${port} 已被 ${comm} (pid ${pid}) 占用" >> "${FNMUSIC_MIOT_LOG}" 2>&1
-            fnmusic_miot_fail "端口 ${port} 已被 ${comm} (pid ${pid}) 占用：请停用该应用，或在 ${MIOT_REPO_DIR}/.env 中修改 MIOT_PORT / FNMUSIC_MIOT_CONSOLE_PORT 后重新安装。日志：${FNMUSIC_MIOT_DURABLE_LOG}"
+            fnmusic_miot_fail "端口 ${port} 已被 ${comm} (pid ${pid}) 占用：请停用该应用，或在 ${MIOT_ENV_FILE} 中修改 MIOT_PORT / FNMUSIC_MIOT_CONSOLE_PORT 后重新安装。日志：${FNMUSIC_MIOT_DURABLE_LOG}"
         done
     done
     [ "${known}" -eq 1 ] || echo "[fnmusic-miot] 端口占用者 cgroup 不可读，跳过预检（启动失败时仍会给出诊断）" >> "${FNMUSIC_MIOT_LOG}" 2>&1
@@ -340,7 +370,7 @@ fnmusic_miot_ports_diagnosis() {
     owner="$(fnmusic_miot_port_owner "${cport}")"
     [ -n "${owner}" ] && out="${out}控制台端口 ${cport} 被 ${owner} 占用；"
     if [ -n "${out}" ]; then
-        echo "${out}请停用占用方，或修改 ${MIOT_REPO_DIR}/.env 中的 MIOT_PORT / FNMUSIC_MIOT_CONSOLE_PORT 后重试。"
+        echo "${out}请停用占用方，或修改 ${MIOT_ENV_FILE} 中的 MIOT_PORT / FNMUSIC_MIOT_CONSOLE_PORT 后重试。"
     else
         echo "控制层 ${cp} / 控制台 ${cport} 未就绪且未发现端口占用，请查看日志：${FNMUSIC_MIOT_DURABLE_LOG}"
     fi
@@ -376,14 +406,14 @@ fnmusic_miot_wait_ready() {
 # 容器版（1.0.0）遗留的键值必须覆盖写：端口与路径语义都变了。
 # ------------------------------------------------------------------------------
 _miot_env_add() {
-    local key="$1" val="$2" file="${MIOT_REPO_DIR}/.env"
+    local key="$1" val="$2" file="${MIOT_ENV_FILE}"
     if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}=" "${file}"; then
         printf '%s=%s\n' "${key}" "${val}" >> "${file}"
     fi
 }
 
 _miot_env_set() {
-    local key="$1" val="$2" file="${MIOT_REPO_DIR}/.env" tmp
+    local key="$1" val="$2" file="${MIOT_ENV_FILE}" tmp
     tmp="$(mktemp 2>/dev/null || echo "${file}.tmp")"
     grep -vE "^[[:space:]]*(export[[:space:]]+)?${key}=" "${file}" > "${tmp}" 2>/dev/null || true
     printf '%s=%s\n' "${key}" "${val}" >> "${tmp}"
@@ -392,7 +422,7 @@ _miot_env_set() {
 }
 
 _miot_env_del() {
-    local key="$1" file="${MIOT_REPO_DIR}/.env" tmp
+    local key="$1" file="${MIOT_ENV_FILE}" tmp
     [ -f "${file}" ] || return 0
     tmp="$(mktemp 2>/dev/null || echo "${file}.tmp")"
     grep -vE "^[[:space:]]*(export[[:space:]]+)?${key}=" "${file}" > "${tmp}" 2>/dev/null || true
@@ -443,7 +473,7 @@ fnmusic_miot_is_auto_base() {
 }
 
 fnmusic_miot_env_setup() {
-    local env_file="${MIOT_REPO_DIR}/.env" ip="" port="6688" p="" node_bin=""
+    local env_file="${MIOT_ENV_FILE}" ip="" port="6688" p="" node_bin=""
     local gw_found=0 gw_conf="" ctrl_port console_port legacy=0 cur
     [ -f "${env_file}" ] || : > "${env_file}"
 
