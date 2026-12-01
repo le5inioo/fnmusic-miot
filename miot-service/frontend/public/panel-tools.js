@@ -392,9 +392,9 @@
     '    -webkit-tap-highlight-color:transparent !important; }',
     /* 触屏点按会残留 sticky :hover，M3 原规则由此留下一层灰色圆底；
        实心/色调按钮本身靠背景色表意，必须排除，否则点完后背景被 !important 清成透明 */
-    '  .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal),',
+    '  .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn),',
     '  .sl-button-text:hover:not(:disabled),',
-    '  .player-bar .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal),',
+    '  .player-bar .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn),',
     '  .icon-button:hover, .btn-icon:hover {',
     '    background:transparent !important; box-shadow:none !important; }',
     /* 主播放键是紫底白图标，保持底板，按下时改浅紫底 + 紫图标 */
@@ -677,6 +677,27 @@
     '  .fullscreen-tools .volume-trigger-nonbutton:active .sl-icon,',
     '  .fullscreen-tools .volume-trigger-nonbutton.pt-pressed .sl-icon {',
     '    color:var(--md-on-surface-variant) !important; }',
+
+    /* 桌面鼠标悬停：工具栏「继续播放」与「更多操作」两个圆形按钮填浅紫底。
+       限定 hover:hover，避免触屏点按后 sticky :hover 残留紫底。放在数组末尾
+       保证覆盖前面的 tonal/hover 清背景规则。 */
+    '@media (hover:hover) {',
+    '  .miot-page > .player-toolbar > .sl-button:hover:not(:disabled) {',
+    '    background:color-mix(in srgb, var(--md-primary) 20%, var(--md-surface)) !important; }',
+    '  .miot-page > .player-toolbar > #pt-more:hover {',
+    '    background:color-mix(in srgb, var(--md-primary) 20%, var(--md-surface)) !important; }',
+    '}',
+    /* 「更多操作」按下/菜单展开期间：圆形底填主题紫、图标变白；菜单关闭即恢复原样。
+       pt-menu-open 由菜单开关 JS 同步维护（closeMoreMenu 会移除），无需额外状态类；
+       :active 补上鼠标刚按下、菜单尚未切换的瞬间反馈。放在末尾保证覆盖 hover 浅紫规则。 */
+    '  .miot-page > .player-toolbar.pt-menu-open > #pt-more,',
+    '  .miot-page > .player-toolbar > #pt-more:active {',
+    '    background:var(--md-primary) !important;',
+    '    border-color:var(--md-primary) !important;',
+    '    color:#fff !important; }',
+    '  .miot-page > .player-toolbar.pt-menu-open > #pt-more img,',
+    '  .miot-page > .player-toolbar > #pt-more:active img {',
+    '    filter:brightness(0) invert(1) !important; }',
   ].join('\n');
 
   var style = document.createElement('style');

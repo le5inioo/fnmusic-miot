@@ -129,7 +129,7 @@ function setSwitch(key: keyof typeof state.config, value: boolean) { void saveCo
   <SectionCard title="播放恢复" icon="refresh">
     <SettingRow title="整点报时后续播">
       <SlSwitch aria-label="整点报时后续播" :model-value="state.config.hourly_chime_resume_enabled" @update:model-value="setSwitch('hourly_chime_resume_enabled', $event)" />
-      <SlButton variant="icon" class="clear-failures-btn" icon="refresh" :icon-size="18" title="清除播放失败标记" :disabled="clearingFailures" @click="clearPlaybackFailures" />
+      <SlButton variant="icon" class="clear-failures-btn" icon="delete_sweep" :icon-size="18" title="清除播放失败标记" :disabled="clearingFailures" @click="clearPlaybackFailures" />
     </SettingRow>
   </SectionCard>
 

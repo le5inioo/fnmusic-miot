@@ -13,12 +13,16 @@ import SlSelect from '../ui/SlSelect.vue';
 import SlEmptyState from '../ui/SlEmptyState.vue';
 import { openSelect } from '../ui/selectState';
 import { navigation, openPage } from '../runtime';
-import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, lastPlayedSong, messageOf, notify, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, resumePlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
+import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, lastPlayedSong, messageOf, notify, playlistLabel, playSong, playerCommand, refreshAll, removeSongFromPlaylist, resumePlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
 import type { SelectOption, Song } from '../types';
 
 const playlistOptions = computed<SelectOption[]>(() => state.playlists.map((p) => ({ value: String(p.id), label: playlistLabel(p), searchText: p.name })));
 const noServerHint = computed(() => !state.config.server_host || state.config.server_host_status === 'loopback');
 const resumeTitle = computed(() => {
+  if (state.player.is_playing) {
+    const current = state.player.current_song;
+    return current ? `停止播放《${current.title || '未知歌曲'}》` : '停止播放';
+  }
   const song = lastPlayedSong.value;
   return song ? `从上次播放的《${song.title || '未知歌曲'}》继续` : '从上次播放的那首继续';
 });
@@ -293,6 +297,11 @@ async function removeSong(song: Song) {
 async function resume() {
   try { await resumePlaylist(); } catch (error) { /* store already presents the error */ notifyLocal(error); }
 }
+async function toggleResume() {
+  if (state.playerBusy) return;
+  if (!state.player.is_playing) { await resume(); return; }
+  try { await playerCommand('/player/stop'); } catch (error) { /* playerCommand already presents the error */ notifyLocal(error); }
+}
 function notifyLocal(error: unknown) { console.warn('[miot] play failed', messageOf(error)); }
 /**
  * 滚到指定行并居中。
@@ -390,12 +399,13 @@ onUnmounted(() => {
       </div>
       <!-- 始终显示：从这个歌单自己的进度接着播，不受中间切过别的歌单影响 -->
       <SlButton
+        class="resume-toggle-btn"
         variant="tonal"
-        icon="play_arrow"
-        label="继续播放"
+        :icon="state.player.is_playing ? 'stop' : 'play_arrow'"
+        :label="state.player.is_playing ? '停止播放' : '继续播放'"
         :disabled="state.playerBusy"
         :title="resumeTitle"
-        @click="resume"
+        @click="toggleResume"
       />
     </div>
 

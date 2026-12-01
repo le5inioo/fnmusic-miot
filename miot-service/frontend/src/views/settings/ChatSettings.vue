@@ -62,6 +62,19 @@ async function testConnection(search: boolean) {
     if (current()) connectionTest.value = { connected: false, search: 'not_requested', error: messageOf(e) };
   } finally { connectionTesting.value = false; }
 }
+function connectionErrorHint(error = ''): string {
+  if (/Arrearage|overdue[-_ ]?payment|insufficient[ _-]?balance|欠费|余额不足/i.test(error))
+    return '账户已欠费或余额不足（Arrearage），请到服务商控制台充值或更换有额度的账号后重试。';
+  if (/401|403|unauthorized|forbidden|invalid[ _-]?api[ _-]?key/i.test(error))
+    return 'API 密钥无效或无权限（401/403），请核对密钥和模型权限。';
+  if (/429|rate[ _-]?limit|too many requests|quota|额度/i.test(error))
+    return '请求过于频繁或额度已用完（429），请稍后重试并检查套餐额度。';
+  if (/404|405|model.*(not found|invalid|does not exist)|invalid.*model/i.test(error))
+    return '服务地址或模型名无效（404），请确认接口地址与模型名后重试（百炼可用 qwen-max / qwen-plus）。';
+  if (/timed out|timeout|超时/i.test(error))
+    return '请检查网络，尝试响应更快的模型，或在「连接与模型」中调整超时时间。';
+  return '请检查服务地址、密钥和模型；需要调整连接方式时请检查「连接与模型」。';
+}
 function setContextEnabled(enabled: boolean) {
   if (!enabled && config.context_turns > 0) lastContextTurns.value = config.context_turns;
   config.context_turns = enabled ? lastContextTurns.value : 0;
@@ -265,12 +278,9 @@ const safeAction = (run: () => Promise<void>) => { if (alive) void action(run); 
       <SettingRow class="chat-divider-top" title="联网搜索">
         <SlSwitch :model-value="config.web_search_enabled" aria-label="联网搜索" @update:model-value="setWebSearch($event)" />
       </SettingRow>
-      <div v-if="config.web_search_enabled && !webSearchAvailable" class="chat-search-help">
-        <p>当前连接方式尚未启用搜索支持。</p>
-      </div>
       <div class="chat-actions chat-test-actions">
         <SlButton class="chat-test-btn" label="测试连通性" variant="tonal" :disabled="busy || !loaded" @click="safeAction(() => testConnection(false))" />
-        <SlButton v-if="config.web_search_enabled" class="chat-test-btn" label="测试联网搜索" variant="tonal" :disabled="busy || !loaded || !webSearchAvailable" @click="safeAction(() => testConnection(true))" />
+        <SlButton v-if="config.web_search_enabled" class="chat-test-btn" :label="webSearchAvailable ? '测试联网搜索' : '连接方式不支持搜索'" variant="tonal" :disabled="busy || !loaded || !webSearchAvailable" @click="safeAction(() => testConnection(true))" />
       </div>
       <p v-if="connectionTesting" role="status">正在测试当前连接，请稍候……</p>
       <div v-if="connectionTest" class="chat-connection-result" role="status" aria-live="polite">
@@ -281,7 +291,7 @@ const safeAction = (run: () => Promise<void>) => { if (alive) void action(run); 
           <p v-else>请继续测试联网搜索，连接正常不代表已验证联网搜索。</p>
         </template>
         <template v-else>
-          <strong class="chat-error">测试未通过：<template v-if="/401|403/.test(connectionTest.error || '')">请核对 API 密钥是否有效，以及账号是否有权使用此模型。</template><template v-else-if="/404|405/.test(connectionTest.error || '')">请核对服务地址。当前服务可能不支持此连接方式，可在「连接与模型」中切换后重试。</template><template v-else-if="/timed out|超时/i.test(connectionTest.error || '')">请检查网络，尝试响应更快的模型，或在「连接与模型」中调整超时时间。</template><template v-else>请检查服务地址、密钥和模型；需要调整连接方式时请检查「连接与模型」。</template></strong>
+          <strong class="chat-error">测试未通过：{{ connectionErrorHint(connectionTest.error) }}</strong>
         </template>
       </div>
       </div>

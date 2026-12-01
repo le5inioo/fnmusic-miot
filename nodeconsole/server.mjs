@@ -45,6 +45,16 @@ const SAFE_HEADERS = new Set([
   'location',
 ]);
 
+// AI 接口的控制层等待上限是 30s；网关若也是 30s 会先掐断连接，
+// 把具体的 AI 超时/服务商错误吞成「音箱控制台不可达」。这里给 AI 路由
+// 多留 30s，让控制层先把明确错误返回给面板。普通接口仍保持原超时。
+const UPSTREAM_TIMEOUT_MS = 30000;
+const AI_UPSTREAM_TIMEOUT_MS = 60000;
+
+function proxyTimeoutMs(relPath) {
+  return /^\/(?:chat|voice-commands)(?:\/|$)/.test(relPath) ? AI_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
+}
+
 function log(msg) {
   console.log(`[console] ${msg}`);
 }
@@ -146,8 +156,9 @@ function proxyHttp(req, res, relUrl) {
     headers,
   });
 
-  up.setTimeout(30000, () => {
-    up.destroy(new Error('上游 30s 无响应'));
+  const timeoutMs = proxyTimeoutMs(relPath);
+  up.setTimeout(timeoutMs, () => {
+    up.destroy(new Error(`上游 ${timeoutMs / 1000}s 无响应`));
   });
 
   up.on('response', (ur) => {

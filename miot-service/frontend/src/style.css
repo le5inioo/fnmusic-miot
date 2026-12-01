@@ -79,6 +79,8 @@ h1, h2, h3, p { margin: 0; }
    与下拉几乎重叠（songloft-org/songloft#478）。与 .model-row > .sl-button、
    .inline-fields > .sl-button 同一模式。 */
 .player-toolbar > .sl-button { flex: 0 0 auto; width: auto; justify-content: center; padding: 0 18px; }
+/* 工具栏「继续播放/停止」按钮：两个状态的图标统一用主题紫色（覆盖 tonal 的黑色）。 */
+.player-toolbar > .resume-toggle-btn .sl-icon { color: var(--md-primary); }
 .toolbar-divider { width: 1px; height: 32px; background: var(--md-outline-variant); }
 /* 不给 z-index：wrap 不创建层叠上下文，子元素 fixed 面板和遮罩直接参与根层叠上下文，
    z-index 300/200 能可靠地盖住播放条(80)和歌曲列表(songloft-org/songloft#432)。 */

@@ -78,6 +78,9 @@ async function loadConfig(): Promise<void> {
 const pending = computed(() => state.portSetupPending || !!config.value?.pending);
 
 const validationError = computed(() => {
+  // 配置尚未加载完成时输入框为空（Number('')===0 会被误判为端口越界），
+  // 此时不做校验，避免每次进入设置页时红字闪现。
+  if (loading.value) return '';
   const c = Number(controlInput.value);
   const n = Number(consoleInput.value);
   if (!Number.isInteger(c) || !Number.isInteger(n)) return '端口必须是 1024~65535 之间的整数';
@@ -89,7 +92,11 @@ const validationError = computed(() => {
   return '';
 });
 
-const canSave = computed(() => !saving.value && !validationError.value && !!config.value);
+// 输入框为空时 validationError 不提示（属编辑中间态），这里单独拦截，防止误提交空值。
+const canSave = computed(() =>
+  !loading.value && !saving.value && !validationError.value &&
+  controlInput.value !== '' && consoleInput.value !== '' && !!config.value,
+);
 
 async function suggestPorts(): Promise<void> {
   if (suggestBusy.value) return;

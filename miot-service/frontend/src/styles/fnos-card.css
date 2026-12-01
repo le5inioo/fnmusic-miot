@@ -660,6 +660,13 @@
   background: var(--md-primary) !important;
   color: var(--md-on-primary) !important;
 }
+/* 点击清除时会短暂 disabled，而全局 `button:disabled{opacity:.55}` 会把紫底冲淡成
+   近乎消失；这里锁定不透明，保持按下后仍是完整紫底圆形按钮。 */
+.settings-content .clear-failures-btn.sl-button-icon:disabled {
+  opacity: 1 !important;
+  background: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+}
 .list-item { border-bottom-color: var(--md-outline-variant); }
 
 /* ------------------------------------------------------------------ 空状态 */
@@ -882,6 +889,13 @@
   margin-left: 0 !important;
   margin-right: 0 !important;
 }
+/* 语音记忆条目右侧三个图标按钮（展开/折叠、删除歌曲记忆、删除说法）加线性圆形描边。
+   按钮本身是 40px + border-radius:50% + 全局 border-box，只补 1px 实线边框，尺寸不变。 */
+.settings-content .memory-list .memory-entity > .list-item > .sl-button-icon,
+.settings-content .memory-list .memory-alias-row > .sl-button-icon {
+  border: 1px solid var(--md-outline);
+  border-radius: 50%;
+}
 /* ===== AI 设置：form-body 直接子 setting-row 分割线接卡片左右边缘（封口） =====
    这些 setting-row 是 .form-body 的直接子元素，被其左右 padding（桌面 20px /
    窄屏 14px）推窄一圈，行间 border-bottom 两端各缩进一段，与卡片标题分割线、
@@ -986,8 +1000,17 @@
   padding-right: 0;
 }
 
-/* ===== 分组编辑器：手机端「取消 / 保存」保持右下角右对齐 =====
-   基础样式在窄屏把 .field-actions 统一改成 flex-start，这里只把分组编辑器改回 flex-end。 */
+/* ===== 分组编辑器：「取消 / 保存」做成 filled 紫底胶囊（与定时任务同款） =====
+   取消按钮已带 close 图标、保存带 save 图标，两按钮同为紫底反色文字；
+   显式去掉边框并锁定主色底，避免通用 .sl-button-filled 的 8px 圆角残留。 */
+.settings-content .group-editor .field-actions .sl-button {
+  border: 0;
+  border-radius: var(--md-radius-full);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+/* 手机端保持右下角右对齐：基础样式在窄屏把 .field-actions 改成 flex-start，
+   这里把分组编辑器改回 flex-end。 */
 @media (max-width: 599px) {
   .settings-content .group-editor .field-actions {
     justify-content: flex-end;
@@ -1084,6 +1107,11 @@
    两个按钮复用 .input-style-btn（与输入框同款的圆角矩形：白底灰框 8px 圆角 42px 高），
    输入框占满剩余宽度，按钮固定宽右对齐、不换行；手机端同样。
    标签上下行距收紧，避免删掉说明后留白过大。 */
+/* 该字段是展开面板 sub-panel（左右 margin 已归零）的第一行，自身无 margin-top，
+   距卡片顶部只剩 sub-panel 的 12px padding，显得太贴；单独补回上留白。 */
+.settings-content .memory-limit-field {
+  margin-top: 8px;
+}
 .settings-content .memory-limit-field .field-label {
   margin-bottom: 8px;
 }

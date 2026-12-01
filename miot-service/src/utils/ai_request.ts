@@ -42,7 +42,7 @@ export async function requestAI<T>(
   };
   const prefix = `[AIRequest] id=${requestId} kind=${context.kind}`;
   const modelHint = context.model ? `，模型 ${redact(context.model)}` : '';
-  const timeoutMessage = `AI API call timed out (${timeoutMs / 1000}s${modelHint})：请检查网络、加大超时时间或使用响应更快的非思考模型`;
+  const timeoutMessage = `AI API call timed out (${timeoutMs / 1000}s${modelHint})：请检查网络或使用响应更快的非思考模型`;
   let finished = false;
   let status: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;

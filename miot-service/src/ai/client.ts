@@ -18,6 +18,20 @@ type Job<T> = {
   current: () => boolean;
   scope: string;
 };
+function compactError(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+}
+/** 把服务商返回的 error.code/message 带进错误提示，避免前端只看到笼统的 HTTP 状态码。 */
+function apiErrorDetail(status: number, body: string): string {
+  let detail = '';
+  try {
+    const parsed = JSON.parse(body) as Record<string, unknown>;
+    const payload = (parsed && typeof parsed === 'object' ? (parsed.error ?? parsed) : {}) as Record<string, unknown>;
+    detail = [compactError(payload.code), compactError(payload.message)].filter(Boolean).join(': ');
+  }
+  catch { detail = compactError(body); }
+  return `AI API error: ${status}${detail ? ` (${detail})` : ''}`;
+}
 /** 前台有界并发；后台摘要永远不占用前台名额。 */
 export class AIClient {
   private activeRequests = new Map<symbol, { scope: string; cancel: () => void }>();
@@ -95,8 +109,10 @@ export class AIClient {
               method: 'POST', headers: aiRequestHeaders(config),
               body: JSON.stringify(request.body),
             }, config.timeout, { kind, model: config.model, thinkingDisabled }, async (response) => {
-              if (!response.ok)
-                throw new Error(`AI API error: ${response.status}`);
+              if (!response.ok) {
+                const body = await response.text().catch(() => '');
+                throw new Error(apiErrorDetail(response.status, body));
+              }
               const data = await response.json();
               return streamAnswer ?? request.readJSON(data, control.onSearchCompleted);
             }, streaming ? async init => {

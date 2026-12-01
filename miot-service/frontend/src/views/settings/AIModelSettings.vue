@@ -96,7 +96,13 @@ async function testAnalysis() {
     if (!current()) return;
     const result = await post<Record<string, unknown>>('/voice-commands/ai-test', { query: question });
     if (current()) testResult.value = JSON.stringify(result, null, 2);
-  } catch (error) { if (current()) testResult.value = messageOf(error); }
+  } catch (error) {
+    if (!current()) return;
+    const raw = messageOf(error);
+    testResult.value = /AI API call timed out|上游 \d+s 无响应|timed out|超时/i.test(raw)
+      ? 'AI 分析超时（最长 30s）：请检查网络，或换一个响应更快的非思考模型后重试。'
+      : raw;
+  }
   finally { if (alive) testBusy.value = false; }
 }
 watch(signature, () => { requestVersion++; models.value = []; loading.value = false; modelError.value = ''; latency.value = null; connectionState.value = 'idle'; syncPreset(); });

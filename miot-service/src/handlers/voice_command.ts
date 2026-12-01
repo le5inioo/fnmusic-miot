@@ -173,7 +173,7 @@ export function registerVoiceCommandHandlers(
         return jsonResponse({ success: false, error: '无法连接 API，请检查 API 地址是否正确' });
       }
       if (msg.includes('timed out') || msg.includes('timeout')) {
-        return jsonResponse({ success: false, error: '请求超时，请检查网络或加大超时时间' });
+        return jsonResponse({ success: false, error: '请求超时，请检查网络或换响应更快的非思考模型' });
       }
       if (msg.includes('401') || msg.includes('403') || msg.includes('unauthorized') || msg.includes('forbidden')) {
         return jsonResponse({ success: false, error: 'API Key 不正确或无权限' });
