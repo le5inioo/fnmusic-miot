@@ -13,19 +13,11 @@ import SlSelect from '../ui/SlSelect.vue';
 import SlEmptyState from '../ui/SlEmptyState.vue';
 import { openSelect } from '../ui/selectState';
 import { navigation, openPage } from '../runtime';
-import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, lastPlayedSong, messageOf, notify, playlistLabel, playSong, playerCommand, refreshAll, removeSongFromPlaylist, resumePlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
+import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, messageOf, notify, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
 import type { SelectOption, Song } from '../types';
 
 const playlistOptions = computed<SelectOption[]>(() => state.playlists.map((p) => ({ value: String(p.id), label: playlistLabel(p), searchText: p.name })));
 const noServerHint = computed(() => !state.config.server_host || state.config.server_host_status === 'loopback');
-const resumeTitle = computed(() => {
-  if (state.player.is_playing) {
-    const current = state.player.current_song;
-    return current ? `停止播放《${current.title || '未知歌曲'}》` : '停止播放';
-  }
-  const song = lastPlayedSong.value;
-  return song ? `从上次播放的《${song.title || '未知歌曲'}》继续` : '从上次播放的那首继续';
-});
 const listMeasureRetries = 6;
 let listMeasureTimer: ReturnType<typeof setTimeout> | null = null;
 let locateTimer: ReturnType<typeof setTimeout> | null = null;
@@ -294,14 +286,6 @@ async function removeSong(song: Song) {
   if (!result.confirmed) return;
   try { await removeSongFromPlaylist(song, { fromLibrary: result.checked }); } catch (error) { notifyLocal(error); }
 }
-async function resume() {
-  try { await resumePlaylist(); } catch (error) { /* store already presents the error */ notifyLocal(error); }
-}
-async function toggleResume() {
-  if (state.playerBusy) return;
-  if (!state.player.is_playing) { await resume(); return; }
-  try { await playerCommand('/player/stop'); } catch (error) { /* playerCommand already presents the error */ notifyLocal(error); }
-}
 function notifyLocal(error: unknown) { console.warn('[miot] play failed', messageOf(error)); }
 /**
  * 滚到指定行并居中。
@@ -336,8 +320,26 @@ function scrollToIndex(index: number, attempt = 0): void {
     }, 48);
   });
 }
-function locateCurrentSong() {
-  const currentIndex = visibleSongs.value.findIndex((song) => song.id === state.player.current_song?.id);
+async function locateCurrentSong() {
+  const current = state.player.current_song;
+  if (!current) return;
+  // 当前播放可能来自别的歌单：先按播放器上报的 playlist_id / playlist_name
+  // 找到它所属的歌单并切过去（与初次进入时的选单口径保持一致）。
+  const statusPlaylistId = state.player.playlist_id;
+  const matchedById = statusPlaylistId === undefined || statusPlaylistId === null
+    ? undefined
+    : state.playlists.find((playlist) => String(playlist.id) === String(statusPlaylistId));
+  const target = matchedById || (
+    state.player.playlist_name
+      ? state.playlists.find((playlist) => playlist.name === state.player.playlist_name)
+      : undefined
+  );
+  if (target && String(target.id) !== state.selectedPlaylistId) {
+    await selectPlaylist(String(target.id));
+  }
+  // selectPlaylist 已等歌曲加载完；再等一帧让列表渲染出来，然后滚到那首歌。
+  await nextTick();
+  const currentIndex = visibleSongs.value.findIndex((song) => song.id === current.id);
   if (currentIndex < 0) return;
   if (locateTimer) clearTimeout(locateTimer);
   scrollToIndex(currentIndex);
@@ -397,23 +399,14 @@ onUnmounted(() => {
       <div class="toolbar-field">
         <SlSelect leading-icon="queue_music" :model-value="state.selectedPlaylistId" :options="playlistOptions" placeholder="选择播放歌单" allow-empty searchable search-placeholder="搜索歌单" aria-label="选择歌单" @update:model-value="onPlaylist" />
       </div>
-      <!-- 始终显示：从这个歌单自己的进度接着播，不受中间切过别的歌单影响 -->
-      <SlButton
-        class="resume-toggle-btn"
-        variant="tonal"
-        :icon="state.player.is_playing ? 'stop' : 'play_arrow'"
-        :label="state.player.is_playing ? '停止播放' : '继续播放'"
-        :disabled="state.playerBusy"
-        :title="resumeTitle"
-        @click="toggleResume"
-      />
+      <!-- 定位当前播放：接替原「继续播放」按钮位置，注入层会把它排到歌单框之前 -->
+      <SlButton variant="icon" icon="focus" title="定位当前播放" @click="locateCurrentSong" />
     </div>
 
     <div v-if="state.selectedPlaylistId" class="search-bar">
       <SlIcon name="search" :size="20" />
       <SlInput :model-value="state.songSearch" aria-label="搜索歌曲" placeholder="搜索歌曲、艺术家或专辑" @update:model-value="(v) => { state.songSearch = v; }" />
       <SlButton v-if="state.songSearch" variant="icon" icon="close" title="清除搜索" @click="state.songSearch = ''" />
-      <SlButton variant="icon" icon="my_location" title="定位当前播放" @click="locateCurrentSong" />
     </div>
 
     <!-- 虚拟列表：两个占位条常驻（高度为 0 时也不摘掉），保持列表子节点结构稳定，

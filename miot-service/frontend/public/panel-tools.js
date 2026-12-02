@@ -5,8 +5,8 @@
  *    「连接图标（定制 PNG）+ 三个状态圆点」：音箱连接(红/蓝/绿) / 控制层(红/绿) / 曲库(红/绿)；
  *    图标无提示词，圆点保留原生 title 提示；全部去掉 help 问号光标；
  *  - 「主题切换」并入面板原有应用栏，视觉上排在「选择设备」图标之前；
- *  - 继续播放 + 歌单选择器 + 搜索栏三控件同排；桌面搜索栏 240px、去掉占位文字；
- *  - 手机端：继续播放 / 搜索改为圆形按钮，空间让给歌单框；点搜索圆形可展开输入框；
+ *  - 定位当前播放 + 歌单选择器 + 搜索栏三控件同排；桌面搜索栏 240px、去掉占位文字；
+ *  - 手机端：定位当前播放 / 搜索为圆形按钮，空间让给歌单框；点搜索圆形可展开输入框；
  *  - 收缩播放器：已播时长在进度条前端、总时长在末端，其余图标垂直居中；
  *    手机端整条上移 20px，播放条下方留白与播放条同色；
  *  - 手机端全屏播放器：主播放键正圆且缩到约 70%，底部控件上移 20px，删掉左右滑动提示；
@@ -155,7 +155,7 @@
     /* AI 对话播报「未确认」是终态残留，不再常驻顶部 */
     '.chat-activity.pt-stale { display:none !important; }',
 
-    /* 桌面：40px 圆形「继续播放」+ 240px 搜索框（原 120px 加倍），剩余宽度全给歌单框 */
+    /* 桌面：40px 圆形「定位当前播放」+ 240px 搜索框（原 120px 加倍），剩余宽度全给歌单框 */
     '@media (min-width:720px) {',
     '  .miot-page > .player-toolbar { flex-wrap:nowrap; row-gap:0;',
     '    min-height:40px !important; position:relative !important;',
@@ -267,7 +267,7 @@
     '  .miot-page > .player-toolbar > .toolbar-field .sl-select-trigger {',
     '    height:40px !important; min-height:40px !important; max-height:40px !important;',
     '    border-radius:999px !important; }',
-    /* 「继续播放」→ 只留图标的圆形按钮 */
+    /* 定位当前播放 → 只留图标的圆形按钮 */
     '  .miot-page > .player-toolbar > .sl-button {',
     '    flex:0 0 40px !important; width:40px !important;',
     '    min-width:40px !important; max-width:40px !important;',
@@ -355,6 +355,13 @@
     '  display:flex !important; align-items:center !important;',
     '  justify-content:center !important; line-height:1 !important; }',
     '.miot-page > .player-toolbar > #pt-more svg { width:20px; height:20px; display:block; }',
+    /* 定位当前播放按钮：与「更多操作」一致的圆形浅底 + 描边，图标保持主题紫 */
+    '.miot-page > .player-toolbar > .sl-button {',
+    '  border:1px solid var(--md-outline) !important;',
+    '  background:var(--md-surface-container-low) !important; }',
+    /* 搜索放大镜（.sl-icon 用 currentColor 描边）：桌面/手机端都跟随主题色 */
+    '.miot-page > .player-toolbar > .search-bar > .sl-icon:first-child {',
+    '  color:var(--md-primary) !important; }',
     /* 紫色 miot 图标（PNG）作为菜单按钮图标，与状态灯前那个一致；缩小 20% */
     '.miot-page > .player-toolbar > #pt-more img { width:17.6px; height:17.6px;',
     '  display:block; object-fit:contain; pointer-events:none; }',
@@ -392,7 +399,7 @@
     '    -webkit-tap-highlight-color:transparent !important; }',
     /* 触屏点按会残留 sticky :hover，M3 原规则由此留下一层灰色圆底；
        实心/色调按钮本身靠背景色表意，必须排除，否则点完后背景被 !important 清成透明 */
-    '  .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn),',
+    '  .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn):not(.pt-locate-active),',
     '  .sl-button-text:hover:not(:disabled),',
     '  .player-bar .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn),',
     '  .icon-button:hover, .btn-icon:hover {',
@@ -678,7 +685,7 @@
     '  .fullscreen-tools .volume-trigger-nonbutton.pt-pressed .sl-icon {',
     '    color:var(--md-on-surface-variant) !important; }',
 
-    /* 桌面鼠标悬停：工具栏「继续播放」与「更多操作」两个圆形按钮填浅紫底。
+    /* 桌面鼠标悬停：工具栏「定位当前播放」与「更多操作」两个圆形按钮填浅紫底。
        限定 hover:hover，避免触屏点按后 sticky :hover 残留紫底。放在数组末尾
        保证覆盖前面的 tonal/hover 清背景规则。 */
     '@media (hover:hover) {',
@@ -698,6 +705,26 @@
     '  .miot-page > .player-toolbar.pt-menu-open > #pt-more img,',
     '  .miot-page > .player-toolbar > #pt-more:active img {',
     '    filter:brightness(0) invert(1) !important; }',
+    /* 定位当前播放按钮按下：圆形底填主题紫、图标转白；放在数组末尾，
+       覆盖前面的浅底描边与 hover 浅紫规则。.pt-pressed 为触屏兜底（iOS
+       上纯 :active 不可靠，pointerdown/touchstart 会同步加这个类）。 */
+    '  .miot-page > .player-toolbar > .sl-button:active:not(:disabled),',
+    '  .miot-page > .player-toolbar > .sl-button.pt-pressed {',
+    '    background:var(--md-primary) !important;',
+    '    border-color:var(--md-primary) !important;',
+    '    color:#fff !important; }',
+    '  .miot-page > .player-toolbar > .sl-button:active:not(:disabled) .sl-icon,',
+    '  .miot-page > .player-toolbar > .sl-button.pt-pressed .sl-icon {',
+    '    color:#fff !important; }',
+    /* 定位当前播放按钮点击后保持激活（紫底白图标），表示正处于定位视图；
+       直到用户做其他操作才移除。放最后覆盖 hover 浅紫与 :active 释放后的恢复。 */
+    '  .miot-page > .player-toolbar > .sl-button.pt-locate-active,',
+    '  .miot-page > .player-toolbar > .sl-button.pt-locate-active:active {',
+    '    background:var(--md-primary) !important;',
+    '    border-color:var(--md-primary) !important;',
+    '    color:#fff !important; }',
+    '  .miot-page > .player-toolbar > .sl-button.pt-locate-active .sl-icon {',
+    '    color:#fff !important; }',
   ].join('\n');
 
   var style = document.createElement('style');
@@ -741,12 +768,10 @@
      play_arrow 用实心填充（与 SlIcon SOLID_KEYS 一致），delete 用描边。 */
   var ICON_PLAY = '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>';
   var ICON_DELETE = '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>';
-  /* 在线音源标记（广播波纹，描边）：中心圆点 + 两侧同心弧，绿色小图标替代原「在线」紫色胶囊。 */
-  var ICON_BROADCAST = '<circle cx="12" cy="12" r="2"/>'
-    + '<path d="M4.93 4.93a10 10 0 0 0 0 14.14"/>'
-    + '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
-    + '<path d="M7.76 7.76a6 6 0 0 0 0 8.48"/>'
-    + '<path d="M16.24 7.76a6 6 0 0 1 0 8.48"/>';
+  /* 在线音源标记（地球，描边）：网络来源语义，绿色 14px 小图标跟在歌名后。 */
+  var ICON_ONLINE = '<circle cx="12" cy="12" r="10"/>'
+    + '<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>'
+    + '<path d="M2 12h20"/>';
 
   function svgEl(paths, id) {
     var wrap = document.createElement('span');
@@ -1016,7 +1041,7 @@
         + (s.is_online ? '<span class="pt-search-online" title="在线音源">'
           + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
           + ' stroke-linecap="round" stroke-linejoin="round" aria-label="在线音源">'
-          + ICON_BROADCAST + '</svg></span>' : '')
+          + ICON_ONLINE + '</svg></span>' : '')
         + escapeHtml(s.title) + '</span>'
         + '<span class="pt-s-artist">' + escapeHtml(s.artist) + '</span>'
         + '<span class="pt-s-album">' + escapeHtml(s.album || '') + '</span>'
@@ -1298,7 +1323,7 @@
   }
 
   function syncSearchWidth(toolbar) {
-    // 桌面搜索框宽度固定 240px（原 120px 加倍）；「继续播放」已是 44px 圆钮，
+    // 桌面搜索框宽度固定 240px（原 120px 加倍）；「定位当前播放」已是 40px 圆钮，
     // 不能再拿按钮实宽当基准。清掉旧版遗留的行内变量即可。
     if (toolbar) toolbar.style.removeProperty('--pt-ctl-w');
   }
@@ -1408,6 +1433,10 @@
     if (stale) clearStaleChat();
   }
 
+  /* 「定位当前播放」按钮点击后进入保持态（紫底常亮），直到用户做其他操作。
+     状态放这里而不是 Vue，是为了让注入层 CSS 与 DOM 纠正都能读到同一份。 */
+  var locatePinned = false;
+
   function mount() {
     var toolbar = document.querySelector('.miot-page > .player-toolbar');
     // 设置页 / 全屏播放页没有工具行：不挂按钮、不显示状态灯。
@@ -1453,14 +1482,16 @@
       }
     }
 
-    // 「继续播放」圆钮移到歌单选择框之前。Vue 的 v-if 锚点会把它插回
-    // .toolbar-field 之后，所以每次 mount 都幂等纠正一次；桌面 / 手机端
-    // 统一为「继续播放 / 歌单选择器 / 搜索 / 菜单按钮」。
+    // 工具栏单图标按钮（现为「定位当前播放」）移到歌单选择框之前。Vue 的 v-if
+    // 锚点会把它插回 .toolbar-field 之后，所以每次 mount 都幂等纠正一次；
+    // 统一为「定位当前播放 / 歌单选择器 / 搜索 / 菜单按钮」。
     var resume = toolbar.querySelector(':scope > .sl-button');
     var field = toolbar.querySelector(':scope > .toolbar-field');
     if (resume && field && field.previousElementSibling !== resume) {
       toolbar.insertBefore(resume, field);
     }
+    // Vue 重渲染可能重建按钮 DOM，这里按状态恢复保持类，避免紫底丢失。
+    if (resume) resume.classList.toggle('pt-locate-active', locatePinned);
     // 歌单下拉面板（.sl-select-panel-fixed，z-index:300）被工具栏 isolation 困住，
     // 工具栏自身 z-index:auto 时会被下方歌曲列表行盖住、点不到。下拉打开期间同步
     // pt-select-open 提升工具栏层级，关闭即撤销（与菜单 pt-menu-open 同一手法）。
@@ -1501,6 +1532,40 @@
     document.addEventListener('touchstart', down, true);
     document.addEventListener('touchend', up, true);
     document.addEventListener('touchcancel', clear, true);
+  })();
+
+  /* 「定位当前播放」保持态：点按钮 → 紫底常亮；用户主动操作 → 恢复。
+     "其他操作" = 手指/鼠标按下页面任意处、滚轮滚动、键盘按键。定位自身
+     调用的 setScrollTop 是程序化滚动，不产生这些事件，所以不会误清除。 */
+  (function () {
+    function locateBtn() {
+      var toolbar = document.querySelector('.miot-page > .player-toolbar');
+      return toolbar ? toolbar.querySelector(':scope > .sl-button') : null;
+    }
+    function setPinned(v) {
+      locatePinned = v;
+      var btn = locateBtn();
+      if (btn) btn.classList.toggle('pt-locate-active', v);
+    }
+    function isLocateBtn(target) {
+      var btn = locateBtn();
+      return !!(btn && target && btn.contains(target));
+    }
+    // 捕获阶段监听 click：只识别点在定位按钮上的那一次，进入保持态。
+    document.addEventListener('click', function (e) {
+      if (isLocateBtn(e.target)) setPinned(true);
+    }, true);
+    // 任何别的按下 / 滚动 / 按键都视为「其他操作」，取消保持态。
+    function unpin(e) {
+      if (!locatePinned) return;
+      if (isLocateBtn(e.target)) return;
+      setPinned(false);
+    }
+    document.addEventListener('pointerdown', unpin, true);
+    document.addEventListener('wheel', unpin, true);
+    document.addEventListener('keydown', unpin, true);
+    // touchstart 在 iOS 上先于 click：点在按钮上不取消，点别处取消。
+    document.addEventListener('touchstart', unpin, true);
   })();
 
   if (window.MutationObserver) {
