@@ -132,11 +132,25 @@ onUnmounted(() => { alive = false; requestVersion++; });
     </div>
   </SectionCard>
   <SectionCard class="ai-analysis-card" title="AI 口令分析" icon="brain_circuit">
-    <SettingRow title="启用 AI 分析"><SlSwitch aria-label="启用 AI 分析" :model-value="!!state.config.ai_config.enabled" :disabled="!state.config.voice_command_enabled" @update:model-value="enableAnalysis" /></SettingRow>
+    <template #actions>
+      <span class="header-switch" title="启用 AI 分析">
+        <SlSwitch aria-label="启用 AI 分析" :model-value="!!state.config.ai_config.enabled" :disabled="!state.config.voice_command_enabled" @update:model-value="enableAnalysis" />
+      </span>
+    </template>
     <div v-if="!state.config.voice_command_enabled" class="dependency-hint"><SlIcon name="warning" :size="18" /><span>需要先开启“语音口令”才能使用 AI 口令分析。</span></div>
     <div class="form-body">
-      <div class="field"><label class="field-label">口令分析超时（1–30 秒）</label><SlInput :model-value="String(state.config.ai_config.timeout || 6)" type="number" aria-label="AI 口令分析超时" @update:model-value="state.config.ai_config.timeout = Math.max(1, Math.min(30, Number($event) || 6))" @change="saveConnection().catch(() => {})" /></div>
-      <div class="command-test-panel command-test-panel-inset"><strong>AI 分析测试</strong><div class="inline-fields command-test-fields"><SlInput v-model="testQuery" aria-label="AI 分析测试问题" placeholder="输入自然语言口令" @submit="testAnalysis" /><SlButton class="input-style-btn" label="测试" variant="tonal" icon="science" :disabled="testBusy || !testQuery.trim()" @click="testAnalysis" /></div><pre v-if="testResult" class="result-pre">{{ testResult }}</pre></div>
+      <SettingRow title="口令分析超时"><div class="seconds-input-control"><SlInput class="ai-setting-num-input seconds-input" :model-value="String(state.config.ai_config.timeout || 6)" type="number" aria-label="AI 口令分析超时" @update:model-value="state.config.ai_config.timeout = Math.max(1, Math.min(30, Number($event) || 6))" @change="saveConnection().catch(() => {})" /><span class="seconds-input-unit">秒</span></div></SettingRow>
+      <div class="inline-fields command-test-fields">
+        <SlInput v-model="testQuery" aria-label="AI 分析测试问题" placeholder="输入自然语言口令" @submit="testAnalysis" />
+        <SlButton class="input-style-btn" label="测试" variant="tonal" icon="science" :disabled="testBusy || !testQuery.trim()" @click="testAnalysis" />
+      </div>
+      <pre v-if="testResult" class="result-pre ai-test-result">{{ testResult }}</pre>
     </div>
   </SectionCard>
 </template>
+
+<style scoped>
+/* 「AI 口令分析」总开关移到标题栏右侧 */
+.ai-analysis-card :deep(.section-heading-actions) { margin-left: auto; }
+.header-switch { display: inline-flex; align-items: center; }
+</style>

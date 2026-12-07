@@ -138,7 +138,7 @@ export class DLNAReceiver {
       || typeof config.base_url !== 'string' || typeof config.account_id !== 'string' || typeof config.device_id !== 'string') throw new Error('接收器配置无效');
     if (!config.enabled) return;
     const base = httpURL(config.base_url);
-    if (!config.base_url.startsWith('http://') || !isLAN(base.host) || base.host.startsWith('127.') || base.path.includes('?')) throw new Error('服务器地址须为局域网 HTTP IPv4 地址，可包含部署子路径');
+    if (!config.base_url.startsWith('http://') || !isLAN(base.host) || base.host.startsWith('127.') || base.path.includes('?')) throw new Error('服务器地址须为局域网 HTTP IPv4 地址');
     if (!config.members.length || config.members[0].account_id !== config.account_id || config.members[0].device_id !== config.device_id) throw new Error('接收器成员无效');
     for (const member of config.members) {
       const devices = await this.configs.getDevices(member.account_id);

@@ -18,7 +18,7 @@ import SlCheckbox from '../ui/SlCheckbox.vue';
         <span>{{ state.confirm.checkbox.label }}</span>
       </label>
       <div class="dialog-actions">
-        <SlButton variant="text" label="取消" @click="resolveConfirm(false)" />
+        <SlButton variant="outlined" label="取消" @click="resolveConfirm(false)" />
         <SlButton :variant="state.confirm.dangerous ? 'filled' : 'filled'" :label="state.confirm.confirmText" @click="resolveConfirm(true)" />
       </div>
     </div>

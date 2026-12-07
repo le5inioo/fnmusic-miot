@@ -9,6 +9,7 @@
 //     offset real FeiNiu playlist ids to avoid collisions.
 
 import { createHash } from 'node:crypto';
+import { readSearchLimits } from './search-limits.mjs';
 
 export const FAVORITE_PLAYLIST_ID = 1;
 const PLAYLIST_ID_OFFSET = 1000;
@@ -33,12 +34,9 @@ const isVirtualPlaylistId = (id) => Number(id) >= VIRTUAL_ID_BASE;
 
 // 官方 /search/track 会忽略 size 参数、一次返回整库（实测 80 KB+）。先截断再
 // register，否则一次搜索就把全库曲目灌进 songById 缓存，纯官方模式下尤其明显。
-// 语音点播兜底与面板搜索共用：size 要覆盖 fnmusic-ext 合并进同页的在线结果，
-// 上限则防止官方忽略 size 时把几百首全灌进内存。
-// 2026-11-30：在线结果最多 20 条；本地放宽到 50 条，由面板默认折叠到 10 条。
-const SEARCH_PAGE_SIZE = 60;
-const MAX_ONLINE_RESULTS = 20;
-const MAX_LOCAL_RESULTS = 50;
+// 语音点播兜底与面板搜索共用：请求页大小要覆盖设置页两个上限之和
+// （fnmusic-ext 本地优先布局、在线排在本地之后），否则一页喂不满上限。
+// 上限与页大小都在 readSearchLimits() 里按设置页配置动态计算，改完立即生效。
 
 // fnmusic-ext 注入的在线虚拟歌单统一以 "online:" 开头。扩展不在位时把它们
 // 从下拉里摘掉，避免用户选到一个必然为空、也取不到流的条目。
@@ -313,6 +311,13 @@ export function createMusicAdapter({ fn, storage, log, cfg }) {
       return key; // already a guid
     },
     songOf(id) { return songById.get(Number(id)) || null; },
+    // 分类下钻（专辑/歌手/歌单详情）拿到的曲目只有 guid、没有曲库数字 id。
+    // 复用 register() 建立 id<->guid 映射后，就能沿用 /api/v1/songs/:id/play
+    // 和收藏链路，与搜索结果里的歌完全同构。
+    registerTrack(raw) {
+      const song = register(raw);
+      return song ? { ...song } : null;
+    },
 
     async listSongs(options = {}) {
       const all = await allTracks();
@@ -340,15 +345,18 @@ export function createMusicAdapter({ fn, storage, log, cfg }) {
       // 额外安装搜索源插件。register() 同时建立 id -> guid 映射，播放链路可用。
       const q = String(query ?? '').trim();
       if (!q) return [];
-      const data = await fn.search(q, SEARCH_PAGE_SIZE);
+      // 设置页「歌曲本地/联网搜索结果上限」实时生效；页大小至少 600，
+      // 用户调高上限时同步放大，避免 ext 只返回一页导致喂不满。
+      const limits = readSearchLimits(storage);
+      const pageSize = Math.max(600, limits.local + limits.online + 50);
+      const data = await fn.search(q, pageSize);
       const out = [];
       const seen = new Set();
       let onlineCount = 0;
       let localCount = 0;
       for (const row of rowsOf(data)) {
         const isOnline = row?.is_online === true || row?.isOnline === true;
-        // 在线音源最多 20 条；本地曲库放宽到 50 条，面板端默认折叠到 10 条。
-        if (isOnline ? onlineCount >= MAX_ONLINE_RESULTS : localCount >= MAX_LOCAL_RESULTS) continue;
+        if (isOnline ? onlineCount >= limits.online : localCount >= limits.local) continue;
         const guid = String(row?.guid ?? row?.trackGUID ?? row?.track_guid ?? '');
         if (guid && seen.has(guid)) continue;
         const song = register(row);

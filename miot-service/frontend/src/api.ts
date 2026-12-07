@@ -144,8 +144,26 @@ export function pluginWebSocketUrl(path: string): string {
     }${token ? `access_token=${encodeURIComponent(token)}` : ''}`;
 }
 
+// 浏览器 / WebView 运行时抛出的异常原文是英文（如 WebKit 的 DOMException：
+// The string did not match the expected pattern.），直接透传给用户不友好。
+// 这里把常见的运行时错误翻译成中文；未命中映射的保持原文返回。
+const ERROR_TRANSLATIONS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/The string did not match the expected pattern/i, '输入内容与预期的格式不匹配'],
+  [/Failed to parse URL|Invalid URL|invalid URL/i, '网址格式无效，请检查输入'],
+  [/Failed to fetch|NetworkError|Load failed/i, '网络请求失败，请检查服务连接'],
+  [/The operation was aborted|aborted without reason|The user aborted a request/i, '请求已中止'],
+  [/Unexpected token|Unexpected end of JSON input|Unexpected identifier/i, '返回数据解析失败'],
+  [/quota/i, '存储空间或额度不足'],
+  [/Permission denied|not allowed/i, '权限不足，操作被拒绝'],
+  [/timed?[ _-]?out/i, '请求超时'],
+];
+
 export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error || '未知错误');
+  const message = error instanceof Error ? error.message : String(error || '未知错误');
+  for (const [pattern, translated] of ERROR_TRANSLATIONS) {
+    if (pattern.test(message)) return translated;
+  }
+  return message;
 }
 
 /**

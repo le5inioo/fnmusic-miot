@@ -349,7 +349,8 @@ body { text-rendering: optimizeLegibility; }
   bottom: 0;
   margin: 18px -16px 0;
   padding: 12px 16px;
-  border-top: 1px solid var(--md-outline-variant);
+  /* 负 margin 保留给 sticky 背景遮罩；顶部不画分割线。 */
+  border-top: 0;
   background: var(--md-surface-container-high);
   border-radius: 0 0 16px 16px;
 }
@@ -361,21 +362,6 @@ body { text-rendering: optimizeLegibility; }
   background: var(--md-surface-container-lowest);
 }
 .schedule-task-row + .schedule-task-row { border-top: 1px solid var(--md-outline-variant); }
-
-.toolbox-target-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 24px;
-  padding: 16px 18px;
-  border: 1px solid var(--md-outline-variant);
-  border-radius: 20px;
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
-}
-.toolbox-target-card > div { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.toolbox-target-card strong { margin-top: 2px; font-size: 17px; }
-.toolbox-target-card small { margin-top: 2px; opacity: .82; line-height: 18px; }
 
 /* Song list follows the main library: desktop columns, Material row states,
    and a current-playing row without an extra indicator bar. The row height stays
@@ -572,7 +558,6 @@ body { text-rendering: optimizeLegibility; }
   .schedule-editor-actions > .sl-button-filled { flex: 1; }
   .schedule-task-row { align-items: flex-start; flex-wrap: wrap; padding: 12px; }
   .schedule-task-row .list-item-copy { flex-basis: calc(100% - 56px); }
-  .toolbox-target-card { align-items: flex-start; padding: 14px; }
   .fullscreen-page-indicator { position: relative; }
   .fullscreen-swipe-hint { position: absolute; left: calc(50% + 22px); white-space: nowrap; }
 }

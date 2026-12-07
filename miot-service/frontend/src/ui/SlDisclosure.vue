@@ -10,10 +10,11 @@ withDefaults(
   }>(),
   { open: false },
 );
+const emit = defineEmits<{ 'update:open': [boolean] }>();
 </script>
 
 <template>
-  <details class="sl-disclosure" :open="open">
+  <details class="sl-disclosure" :open="open" @toggle="emit('update:open', ($event.target as HTMLDetailsElement).open)">
     <summary>
       <span v-if="icon" class="sl-disclosure-icon"><SlIcon :name="icon" :size="19" /></span>
       <span class="sl-disclosure-copy">

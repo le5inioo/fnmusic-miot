@@ -50,13 +50,13 @@ export class AuthService {
 
   /**
    * 密码登录
-   * 1. 确保账号存在
+   * 1. 先尝试登录，只有真正登录成功时才落盘账号（验证码/验证阶段只挂起 session）
    * 2. 创建 MinaAuth 执行3步登录
-   * 3. 根据结果处理验证码/短信验证/成功/失败
+   * 3. 根据结果处理验证码/短信验证/成功/失败（失败不创建账号）
    */
   async login(accountId: string, username: string, password: string): Promise<LoginResult> {
-    // 确保账号存在
-    await this.ensureAccountExists(accountId, username);
+    // 不再提前落盘账号：随机账号密码失败时不应在「已登录账号」里留下"待处理"记录。
+    // 只有真正需要继续验证或登录成功时，才创建账号配置。
 
     // 创建 MinaAuth 实例和登录会话
     const auth = new MinaAuth();
@@ -71,6 +71,8 @@ export class AuthService {
 
     // 处理登录结果
     if (result.state === LoginState.NEED_CAPTCHA) {
+      // 只在 session 里挂起验证码流程，不落盘账号配置；
+      // 未完成验证码就不应在「已登录账号」里留下待处理记录。
       session.state = 'need_captcha';
       session.captchaUrl = result.captchaImage || '';
       console.log(`[miot-auth] service.login → need_captcha b64Len=${(result.captchaImage || '').length} err=${result.error || '-'}`);
@@ -82,6 +84,7 @@ export class AuthService {
     }
 
     if (result.state === LoginState.NEED_VERIFY) {
+      // 同上：二次验证未提交成功前不落盘账号配置。
       session.state = 'need_verify';
       session.notificationUrl = result.verifyUrl || '';
       console.log(`[miot-auth] service.login → need_verify url=${result.verifyUrl || '-'}`);
@@ -95,6 +98,9 @@ export class AuthService {
     if (result.state === LoginState.SUCCESS && result.tokenInfo) {
       session.state = 'success';
       this.sessionManager.deleteSession(accountId);
+
+      // 登录成功后才创建账号配置
+      await this.ensureAccountExists(accountId, username);
 
       // 创建 MinaHTTPClient 并保存
       await this.setupMinaClient(accountId, result.tokenInfo);
@@ -172,10 +178,10 @@ export class AuthService {
    * 使用 passToken 换取 micoapi 的 serviceToken
    */
   async setToken(accountId: string, passToken: string, userId: string): Promise<LoginResult> {
-    // 确保账号存在（使用 userId 作为账号标识）
-    await this.ensureAccountExists(userId, userId);
     const effectiveAccountId = userId;
 
+    // 先用 passToken 换取 serviceToken，只有校验通过才落盘账号；
+    // 随机 user id / 假 token 失败时不应在「已登录账号」里留下"待处理"记录。
     // 使用 MinaAuth 交换 serviceToken
     const auth = new MinaAuth();
     const result = await auth.refreshByPassToken(passToken, userId, MINA_SID);
@@ -186,6 +192,9 @@ export class AuthService {
         message: `passToken 换取 serviceToken 失败: ${result.error || '未知错误'}`,
       };
     }
+
+    // 换取 serviceToken 成功后才创建账号配置
+    await this.ensureAccountExists(effectiveAccountId, userId);
 
     // 创建 MinaHTTPClient 并保存
     await this.setupMinaClient(effectiveAccountId, result.tokenInfo);
@@ -758,6 +767,9 @@ export class AuthService {
     if (result.state === LoginState.SUCCESS && result.tokenInfo) {
       session.state = 'success';
       this.sessionManager.deleteSession(accountId);
+
+      // 兜底：验证码/二次验证成功后也确保账号配置存在
+      await this.ensureAccountExists(accountId, session.username || accountId);
 
       // 创建 MinaHTTPClient 并保存
       await this.setupMinaClient(accountId, result.tokenInfo);

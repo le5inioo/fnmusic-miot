@@ -41,7 +41,7 @@ function categorySubtitle(category: (typeof categories)[number]): string {
     return state.config.conversation_monitor_enabled ? '监听运行中 · 口令与智能搜索' : category.subtitle;
   }
   if (category.id === 'schedule') {
-    return state.schedules.length ? `${state.schedules.length} 个任务 · ${state.config.scheduled_tasks_enabled ? '已启用' : '已暂停'}` : category.subtitle;
+    return state.schedules.length ? `${state.schedules.length} 个任务 · ${state.schedules.some((task) => task.enabled) ? '有启用任务' : '全部暂停'}` : category.subtitle;
   }
   if (category.id === 'toolbox' && state.operationLog.length) {
     return `${state.operationLog.length} 条最近操作结果`;
@@ -54,7 +54,10 @@ function categoryStatus(category: (typeof categories)[number]): { label: string;
     return { label: `${managedDeviceCount.value} 台`, tone: managedDeviceCount.value ? 'success' : 'warning' };
   }
   if (category.id === 'voice') return { label: state.config.conversation_monitor_enabled ? '运行中' : '未启用', tone: state.config.conversation_monitor_enabled ? 'success' : 'neutral' };
-  if (category.id === 'schedule') return { label: state.config.scheduled_tasks_enabled ? '已启用' : '已暂停', tone: state.config.scheduled_tasks_enabled ? 'success' : 'neutral' };
+  if (category.id === 'schedule') {
+    const anyEnabled = state.schedules.some((task) => task.enabled);
+    return { label: anyEnabled ? '有启用任务' : '全部暂停', tone: anyEnabled ? 'success' : 'neutral' };
+  }
   if (category.id === 'device' && state.portSetupPending) return { label: '待设置', tone: 'warning' };
   return null;
 }
@@ -121,7 +124,6 @@ onUnmounted(() => window.removeEventListener('resize', updateWidth));
               <h1>{{ currentCategory.title }}</h1>
               <p>{{ categorySubtitle(currentCategory) }}</p>
             </div>
-            <SlStatusChip v-if="state.configSaving" label="保存中" tone="info" icon="save" />
           </div>
           <component :is="currentCategory.component" />
         </section>

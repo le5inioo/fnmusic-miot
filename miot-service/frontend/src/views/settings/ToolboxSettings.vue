@@ -1,27 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import SectionCard from '../../ui/SectionCard.vue';
 import SettingRow from '../../ui/SettingRow.vue';
 import SlButton from '../../ui/SlButton.vue';
 import SlInput from '../../ui/SlInput.vue';
-import SlStatusChip from '../../ui/SlStatusChip.vue';
 import SlEmptyState from '../../ui/SlEmptyState.vue';
 import SlSwitch from '../../ui/SlSwitch.vue';
 import { hostPathPrefix } from '../../api';
-import { currentDevice, deviceName, messageOf, notify, playerCommand, saveConfig, state } from '../../store';
+import { currentDevice, messageOf, notify, playerCommand, saveConfig, state } from '../../store';
 
 const appVersion = __APP_VERSION__;
 
 const url = ref('https://lhttp.qtfm.cn/live/4915/64k.mp3');
 const text = ref('');
-const targetLabel = computed(() => {
-  const device = currentDevice.value;
-  if (!device) return '未选择设备';
-  // 型号优先取 model；小米音箱的 model 常为空，真正的型号在 hardware（如 OH2P）。
-  // 两者都没有时不拼分隔符，避免出现「智能音箱 · 」。
-  const model = device.model?.trim() || device.hardware?.trim() || '';
-  return model ? `${deviceName(device)} · ${model}` : deviceName(device);
-});
 async function sendUrl() {
   if (!url.value.trim()) return;
   try {
@@ -84,16 +75,6 @@ async function exportDiagnostics(): Promise<void> {
 </script>
 
 <template>
-  <div class="toolbox-target-card">
-    <div>
-      <span class="settings-header-eyebrow">当前操作目标</span><strong>{{ targetLabel }}</strong>
-    </div>
-    <SlStatusChip
-      :label="currentDevice ? '已就绪' : '不可用'"
-      :tone="currentDevice ? 'success' : 'warning'"
-      :icon="currentDevice ? 'speaker' : 'warning'"
-    />
-  </div>
   <SectionCard title="URL 播放" icon="link">
     <div class="form-body">
       <div class="inline-fields">
@@ -125,7 +106,7 @@ async function exportDiagnostics(): Promise<void> {
       </div>
     </div>
   </SectionCard>
-  <SectionCard title="操作结果" icon="terminal">
+  <SectionCard class="toolbox-log-card" title="操作结果" icon="terminal">
     <div class="form-body">
       <div v-for="item in state.operationLog" :key="item.id" class="list-item">
         <div class="list-item-copy">
@@ -166,14 +147,16 @@ async function exportDiagnostics(): Promise<void> {
     </div>
   </SectionCard>
   <SectionCard title="调试与诊断" icon="bug_report" class="toolbox-debug-card">
-    <div class="form-body">
-      <SettingRow title="全局调试日志">
+    <template #actions>
+      <span class="header-switch" title="全局调试日志">
         <SlSwitch
           aria-label="全局调试日志"
           :model-value="state.config.debug_log_enabled"
           @update:model-value="setDebugLogEnabled"
         />
-      </SettingRow>
+      </span>
+    </template>
+    <div class="form-body">
       <div class="toolbox-export-row">
         <p class="field-help toolbox-export-hint">
           遇到BUG，先打开开关，再复现BUG，再导出日志。
@@ -192,3 +175,9 @@ async function exportDiagnostics(): Promise<void> {
   </SectionCard>
   <div class="toolbox-version">v{{ appVersion }}</div>
 </template>
+
+<style scoped>
+/* 「调试与诊断」总开关移到标题栏右侧 */
+.toolbox-debug-card :deep(.section-heading-actions) { margin-left: auto; }
+.header-switch { display: inline-flex; align-items: center; }
+</style>

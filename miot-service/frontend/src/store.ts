@@ -43,6 +43,9 @@ const defaultConfig: MiotConfig = {
   max_song_index: 10000,
   fnmusic_local_search_enabled: true,
   fnmusic_online_search_enabled: true,
+  fnmusic_local_search_limit: 500,
+  fnmusic_online_search_limit: 30,
+  fnmusic_playlist_search_limit: 50,
   search_priority: 'parallel',
   music_api_model_disabled: [],
   music_api_model_enabled: [],
@@ -862,7 +865,8 @@ export async function deleteGroup(id: string) {
 export async function loadSchedules(): Promise<void> {
   const result = await get<{ enabled: boolean; tasks: ScheduledTask[] }>('/schedules');
   state.schedules = Array.isArray(result?.tasks) ? result.tasks : [];
-  state.config.scheduled_tasks_enabled = !!result?.enabled;
+  // 兼容旧字段：enabled 现在表示是否有启用的任务，不再写回全局开关语义
+  state.config.scheduled_tasks_enabled = state.schedules.some((task) => task.enabled);
 }
 
 export async function saveSchedule(task: ScheduledTask): Promise<void> {

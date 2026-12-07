@@ -41,7 +41,7 @@ async function choose(accountId: string, selectedDeviceId: string) {
       </div>
       <div v-else class="empty-state">暂无可选设备，请先在设置中添加账号。</div>
       <div class="dialog-actions">
-        <SlButton variant="text" label="取消" @click="emit('close')" />
+        <SlButton variant="outlined" label="取消" @click="emit('close')" />
       </div>
     </div>
   </div>

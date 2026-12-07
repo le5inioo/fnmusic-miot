@@ -54,7 +54,7 @@ export class DLNAReceivers {
     const next = { enabled: input.enabled, name: input.name.trim(), base_url: input.base_url.trim().replace(/\/+$/, ''), enabled_ids: [...new Set(enabledIds)] };
     if (next.enabled) {
       const base = httpURL(next.base_url);
-      if (!next.base_url.startsWith('http://') || !isLAN(base.host) || base.host.startsWith('127.') || base.path.includes('?')) throw new Error('服务器地址须为局域网 HTTP IPv4 地址，可包含部署子路径');
+      if (!next.base_url.startsWith('http://') || !isLAN(base.host) || base.host.startsWith('127.') || base.path.includes('?')) throw new Error('服务器地址须为局域网 HTTP IPv4 地址');
     }
     return next;
   }

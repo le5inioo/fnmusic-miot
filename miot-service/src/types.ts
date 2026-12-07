@@ -150,6 +150,9 @@ export interface PluginConfig {
   song_transition_offset: number; // 切歌偏移（秒）：负数提前切歌，正数推后切歌（songloft-org/songloft#315）
   fnmusic_local_search_enabled: boolean;   // 飞牛音乐本地搜索：允许命中飞牛本地曲库（is_online=false）
   fnmusic_online_search_enabled: boolean;  // 飞牛音乐外部搜索：允许命中 ext 注入的联网音源（is_online=true）
+  fnmusic_local_search_limit: number;      // 搜索结果上限：本地歌曲（默认 500，1~500）
+  fnmusic_online_search_limit: number;     // 搜索结果上限：联网歌曲（默认 30，1~200）
+  fnmusic_playlist_search_limit: number;   // 搜索结果上限：歌单（默认 50，1~500）
   search_priority: SearchPriority;     // 搜歌优先级策略
   music_api_model_disabled?: string[]; // 显式禁用 Music API 的型号（覆盖内置默认清单）
   music_api_model_enabled?: string[];  // 显式启用 Music API 的型号（让默认清单外的新型号也能走 Music API）

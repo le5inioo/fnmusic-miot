@@ -117,6 +117,11 @@ h1, h2, h3, p { margin: 0; }
 .sl-button-icon { width: 40px; padding: 0; border-radius: 50%; }
 .sl-button:hover:not(:disabled) { box-shadow: var(--md-shadow-1); }
 .sl-button-text:hover:not(:disabled) { background: var(--md-primary-container); }
+/* 圆形图标按钮（重新登录/删除账号/编辑/删除等 variant=icon）鼠标悬停填充浅紫圆底。
+   用 primary-container（#e5e1ff）而非 30% 透明的 player-hover-layer，与浅色背景有明确对比。
+   选择器保持低特异性（3）：播放器区域 redesign.css 的专属 hover 规则（特异性 5）和
+   紫底按钮的 !important 规则都会正常覆盖，不受影响；手机端 sticky hover 清背景规则仍生效。 */
+.sl-button-icon:hover:not(:disabled) { background: var(--md-primary-container); }
 .sl-input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--md-outline); border-radius: var(--md-radius-sm); background: var(--md-surface); color: var(--md-on-surface); outline: 0; }
 .sl-input:focus { border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
 .sl-input:focus-visible { outline: 0; }
@@ -364,7 +369,6 @@ svg.sl-icon {
 .sleep-timer-custom > .grid-cell { flex: 1 1 auto; }
 .sleep-timer-custom .sl-input { width: 100%; min-width: 0; }
 .sleep-timer-custom .sl-button { min-height: 40px; }
-.sleep-timer-error { display: block; margin-top: 6px; color: var(--md-error); font-size: 12px; }
 /* 「更多」菜单：播放栏工具区放不下时的收纳（延迟停止 / 停止播放）。
    与 .player-sleep-popup 同款外壳，定位由 PlayerBarMorePopup 的 JS 写 fixed 坐标，
    脱离 .player-popup-anchor 的堆叠上下文，避免会被遮罩盖住。 */
@@ -524,22 +528,22 @@ svg.sl-icon {
 .setting-field-control .switch { margin-top: 4px; }
 .dependency-hint { display: flex; align-items: flex-start; gap: 8px; margin: 12px 20px 0; padding: 10px 12px; border-radius: var(--md-radius-sm); background: var(--md-error-container); color: var(--md-on-error-container); font-size: 13px; }
 .dependency-hint > span { min-width: 0; overflow-wrap: anywhere; }
-.voice-command-list { padding-top: 4px; }
+.voice-command-list { padding-top: 4px; display: flex; flex-direction: column; gap: 10px; }
 .collapsed-summary { padding: 10px 0 4px; }
-.voice-command-group { padding: 14px 0; border-bottom: 1px solid var(--md-outline-variant); }
-.voice-command-group:last-of-type { border-bottom: 0; }
-.voice-command-header { min-width: 0; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--md-primary); }
+.voice-command-group { padding: 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--md-radius-md); background: var(--md-surface-container-low); }
+.voice-command-header { min-width: 0; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--md-outline-variant); color: var(--md-primary); }
 .voice-command-header > strong { min-width: 0; overflow: hidden; color: var(--md-on-surface); font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .voice-command-header > .switch { margin-left: auto; }
 .command-param { flex: 0 0 auto; max-width: 42%; overflow: hidden; padding: 3px 8px; border-radius: var(--md-radius-full); background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.command-keywords { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.command-keywords { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .command-keyword { max-width: 100%; display: inline-flex; align-items: center; gap: 4px; padding: 4px 5px 4px 10px; border-radius: var(--md-radius-full); background: var(--md-primary-container); color: var(--md-on-primary-container); font-size: 13px; font-weight: 500; }
 .command-keyword > span { min-width: 0; overflow-wrap: anywhere; }
 .command-keyword > button { width: 24px; height: 24px; flex: 0 0 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; }
 .command-keyword > button:hover { background: rgba(0, 0, 0, .08); }
-.command-add-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.command-add-row > .sl-input { min-width: 0; flex: 1; }
-.command-add-row > .sl-button { flex: 0 0 40px; }
+/* 口令 chip 末尾的「+」：点按就地展开输入框，输入后回车/失焦即保存。 */
+.keyword-add-btn { width: 28px; height: 28px; flex: 0 0 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px dashed var(--md-outline); border-radius: 50%; background: transparent; color: var(--md-primary); }
+.keyword-add-btn:hover:not(:disabled) { border-color: var(--md-primary); background: var(--md-primary-container); }
+.keyword-add-input { width: 160px; max-width: 100%; flex: 0 1 160px; height: 28px; min-height: 28px; padding: 0 10px; border-radius: var(--md-radius-full); background: var(--md-surface-container-lowest); font-size: 13px; }
 .command-test-panel { margin: 4px 20px 20px; padding: 14px; border-radius: var(--md-radius-md); background: var(--md-surface-container-high); }
 .command-test-panel-inset { margin-right: 0; margin-left: 0; }
 .command-test-panel > strong { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; }
@@ -572,7 +576,7 @@ svg.sl-icon {
 .device-picker-copy { min-width: 0; flex: 1; }
 .device-picker-copy strong, .device-picker-copy small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .device-picker-copy small { color: var(--md-on-surface-variant); font-size: 12px; }
-.toast-host { position: fixed; z-index: 400; left: 0; right: 0; bottom: calc(16px + var(--sl-safe-bottom, 0px)); display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.toast-host { position: fixed; z-index: 400; left: 0; right: 0; top: calc(16px + var(--sl-safe-top, 0px)); display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
 .toast { max-width: 520px; padding: 12px 16px; border-radius: var(--md-radius-sm); background: var(--md-inverse-surface); color: var(--md-on-inverse-surface); box-shadow: var(--md-shadow-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toast-success { background: var(--md-success); color: #fff; }
 .toast-warning { background: var(--md-warning); color: #fff; }
@@ -698,7 +702,8 @@ svg.sl-icon {
   .inline-fields > .sl-input,
   .inline-fields > .sl-select,
   .inline-fields > .sl-select-wrap { flex-basis: 180px; }
-  .webhook-fields > .sl-input { flex-basis: 100%; }
+  /* 手机端两个 Webhook 输入框等宽平分同一行（不再各自占满一整行）。 */
+  .webhook-fields > .sl-input { flex: 1 1 0; width: 0; min-width: 0; }
   .field-actions { justify-content: flex-start; }
   .voice-command-header { gap: 6px; }
   .command-param { max-width: 38%; }

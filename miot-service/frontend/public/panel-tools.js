@@ -142,7 +142,7 @@
     '.pt-theme-inline svg { width:20px; height:20px; display:block; }',
 
     /* 主题切换的轻提示（不是工具条控件） */
-    '.pt-toast { position:fixed; left:50%; bottom:20px; transform:translate(-50%,12px);',
+    '.pt-toast { position:fixed; left:50%; top:20px; transform:translate(-50%,-12px);',
     '  z-index:300; max-width:min(92vw,620px); padding:11px 15px;',
     '  border-radius:14px; border:1px solid var(--md-outline-variant);',
     '  background:var(--md-surface-container-low, var(--md-surface));',
@@ -246,6 +246,12 @@
        自身的 z-index:141 直接在 body 层生效、浮过遮罩(130)；工具栏其余控件
        (z-index:auto) 与背景伪元素(z-index:-1) 则被遮罩自然盖住，正好只露搜索框。 */
     '  body.pt-search-mode .miot-page > .player-toolbar { isolation:auto !important; }',
+    /* 搜索二级页顶部淡紫背景条：全屏遮罩(z-index:130)会把工具栏背景伪元素
+       (z-index:-1)整个盖住，导致点击搜索后工具栏背景色消失。单独把背景伪元素
+       提到遮罩之上(131)、结果面板(135)/搜索框(141)/取消按钮(141)之下，
+       背景色与点击前完全一致；不提升工具栏容器本身，避免盖住挂 body 的
+       取消按钮导致点不到。 */
+    '  body.pt-search-mode .miot-page > .player-toolbar::before { z-index:131 !important; }',
     /* 背景独立铺满视口，工具行按钮保持原位；上贴窗口顶，下贴下一行上沿（8px margin）。 */
     '  .miot-page > .player-toolbar::before { content:""; position:absolute;',
     '    z-index:-1; pointer-events:none;',
@@ -305,7 +311,9 @@
     '    background:var(--md-surface-container-lowest, var(--md-surface)) !important;',
     '    border:1px solid var(--md-outline-variant) !important;',
     '    box-shadow:0 2px 10px #0001;',
-    '    animation:pt-search-slide-in .28s cubic-bezier(.2,.8,.2,1) both; }',
+    /* 搜索框不参与 translateX 滑入：手机 WebView 的输入光标是原生层，
+       不跟随 CSS transform，动画结束时光标会“跳”到最终位置。改纯淡入。 */
+    '    animation:pt-search-fade-in .28s ease both; }',
     '  .miot-page > .player-toolbar > .search-bar.pt-open > :not(:first-child) {',
     '    display:flex !important; }',
     '  .miot-page > .player-toolbar > .search-bar.pt-open > input {',
@@ -399,10 +407,10 @@
     '    -webkit-tap-highlight-color:transparent !important; }',
     /* 触屏点按会残留 sticky :hover，M3 原规则由此留下一层灰色圆底；
        实心/色调按钮本身靠背景色表意，必须排除，否则点完后背景被 !important 清成透明 */
-    '  .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn):not(.pt-locate-active),',
-    '  .sl-button-text:hover:not(:disabled),',
-    '  .player-bar .sl-button:hover:not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn),',
-    '  .icon-button:hover, .btn-icon:hover {',
+    '  .sl-button:hover:not(:active):not(.pt-pressed):not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn):not(.group-add-btn):not(.pt-locate-active),',
+    '  .sl-button-text:hover:not(:active):not(.pt-pressed):not(:disabled),',
+    '  .player-bar .sl-button:hover:not(:active):not(.pt-pressed):not(:disabled):not(.bar-play-primary):not(.control-primary):not(.sl-button-filled):not(.sl-button-tonal):not(.clear-failures-btn),',
+    '  .icon-button:hover:not(:active):not(.pt-pressed), .btn-icon:hover:not(:active):not(.pt-pressed) {',
     '    background:transparent !important; box-shadow:none !important; }',
     /* 主播放键是紫底白图标，保持底板，按下时改浅紫底 + 紫图标 */
     '  .sl-button.bar-play-primary:hover, .sl-button.control-primary:hover {',
@@ -417,6 +425,22 @@
     '    color:var(--md-primary) !important; }',
     '  .sl-button .sl-icon, .icon-button .sl-icon, .btn-icon .sl-icon,',
     '  .search-bar .sl-icon { transition:none !important; }',
+    /* 设置页操作按钮（新建任务 / 测试 / 测试连通性等 outlined+tonal）按压反馈：
+       这类按钮图标本就是主题色，单纯图标变色看不出来；按下时给浅紫底 + 主题色
+       文字/边框，松开后 110ms 由 pt-pressed 兜底清除，状态清晰可辨。 */
+    '  .settings-content .sl-button-outlined:active:not(:disabled),',
+    '  .settings-content .sl-button-outlined.pt-pressed:not(:disabled),',
+    '  .settings-content .sl-button-tonal:active:not(:disabled),',
+    '  .settings-content .sl-button-tonal.pt-pressed:not(:disabled) {',
+    '    background:var(--md-primary-container) !important;',
+    '    color:var(--md-primary) !important;',
+    '    border-color:var(--md-primary) !important;',
+    '    box-shadow:none !important; }',
+    '  .settings-content .sl-button-outlined:active:not(:disabled) .sl-icon,',
+    '  .settings-content .sl-button-outlined.pt-pressed:not(:disabled) .sl-icon,',
+    '  .settings-content .sl-button-tonal:active:not(:disabled) .sl-icon,',
+    '  .settings-content .sl-button-tonal.pt-pressed:not(:disabled) .sl-icon {',
+    '    color:var(--md-primary) !important; }',
     '}',
 
     /* ===== 手机档（<600）：避开屏幕圆角 / homebar ===== */
@@ -484,6 +508,35 @@
     '  color:var(--md-on-surface); box-shadow:0 12px 32px #0003;',
     '  font-size:13px; line-height:1.4; }',
     '.pt-search-panel.show { display:block; }',
+    /* 与飞牛音乐 App 搜索页一致的四栏：歌曲 / 专辑 / 歌手 / 歌单。
+       底边分割线画在容器上（div，不受 button 样式影响），一条连续不断线；
+       选中 tab 用自身 box-shadow 在同一位置覆盖一段主色。
+       不用 border-bottom：手机 WebView 宿主对 button 有 border:0 !important 重置；
+       也不把线画在每个 tab 上：宿主 button 的圆角/间距会把阴影切成一段段。 */
+    '.pt-search-tabs { position:sticky; top:0; z-index:4; display:flex;',
+    '  background:var(--md-surface-container-lowest, var(--md-surface));',
+    '  box-shadow:inset 0 -2px 0 rgba(90,75,224,.5); }',
+    '.pt-search-tab { flex:1 1 0; min-width:0; padding:10px 2px; border:0;',
+    '  border-radius:0 !important; margin:0 !important;',
+    '  background:transparent; cursor:pointer;',
+    '  color:var(--md-on-surface-variant); font-size:13px; white-space:nowrap; }',
+    /* 选中态：主色文字 + 加粗 + 覆盖容器底边线的那一段为深色（宽度占满该 tab） */
+    '.pt-search-tab.active { color:var(--md-primary); font-weight:600;',
+    '  box-shadow:inset 0 -2px 0 var(--md-primary); }',
+    '.pt-search-tab em { font-style:normal; font-size:11px; opacity:.65;',
+    '  margin-left:3px; font-variant-numeric:tabular-nums; }',
+    '.pt-detail-bar { position:sticky; top:0; z-index:4; display:flex;',
+    '  align-items:center; gap:8px; padding:9px 14px; cursor:pointer;',
+    '  background:var(--md-surface-container-lowest, var(--md-surface));',
+    '  color:var(--md-primary); font-size:13px;',
+    '  border-bottom:1px solid var(--md-outline-variant); }',
+    '.pt-detail-bar:hover { background:var(--md-secondary-container); }',
+    '.pt-detail-count { padding:7px 14px; font-size:12px;',
+    '  color:var(--md-on-surface-variant);',
+    '  border-bottom:1px solid var(--md-outline-variant); }',
+    '.pt-cat-row .pt-s-title { font-weight:500; }',
+    '.pt-cat-row .pt-s-artist { font-size:12px; }',
+    '.pt-cat-next { font-size:20px; line-height:1; opacity:.45; }',
     '.pt-search-head { position:sticky; top:0; z-index:1; padding:10px 14px;',
     '  font-size:12px; color:var(--md-on-surface-variant);',
     '  background:inherit; border-bottom:1px solid var(--md-outline-variant); }',
@@ -581,16 +634,9 @@
     '    border-bottom:0 !important;',
     '    background:transparent !important;',
     '    border-radius:0 !important; box-shadow:none !important; }',
-    /* 桌面端表头与数据行改成和播放器列表同款 7 列 grid，逐列对齐 */
-    /* 表头固定在面板顶端：position:sticky + 不透明底色，遮住从下方滚过的歌曲行。
-       底色跟宿主页面一致（--md-surface），滚动时看不到行文字从表头底下穿过。
-       层级 z-index:2 高于数据行，确保表头始终压在列表之上。 */
-    '  .pt-search-panel .pt-search-head {',
-    '    position:sticky !important; top:0; z-index:2;',
-    '    display:grid; grid-template-columns:40px 40px minmax(0,3fr) minmax(0,2fr) minmax(0,2fr) 60px 88px;',
-    '    column-gap:12px; align-items:center; height:44px; padding:0 16px;',
-    '    font-size:12px; font-weight:600; background:var(--md-surface) !important;',
-    '    border-bottom:2px solid rgba(90,75,224,.5); }',
+    /* 桌面端搜索结果表头隐藏：与手机端一致，结果行直接从分类栏下方开始，
+       不再占用顶部 sticky 行；数据行自身仍按 7 列 grid 排版，列对齐不受影响。 */
+    '  .pt-search-panel .pt-search-head { display:none !important; }',
     '  .pt-search-panel .pt-search-row {',
     '    display:grid; grid-template-columns:40px 40px minmax(0,3fr) minmax(0,2fr) minmax(0,2fr) 60px 88px;',
     '    column-gap:12px; align-items:center; min-height:var(--miot-row-height,56px);',
@@ -609,6 +655,8 @@
     '  .pt-search-panel .pt-s-title { font-size:15px; color:var(--md-on-surface); }',
     '  .pt-search-panel .pt-s-album { display:block; font-size:13px; }',
     '  .pt-search-panel .pt-s-dur { text-align:right; }',
+    '  .pt-search-panel .pt-cat-row .pt-s-dur { grid-column:6; font-size:12px; }',
+    '  .pt-search-panel .pt-cat-row .pt-s-action { grid-column:7; }',
     /* 搜索时隐藏播放器原生列表（表头 + 虚拟列表里的本地结果），只留飞牛面板：
        原生列表的本地匹配与面板的本地+在线结果重复。面板挂在 song-list 末尾、
        在 shell 外面，不受此隐藏影响；清空搜索移除 pt-searching 后原生列表恢复。
@@ -628,26 +676,30 @@
     '  input, textarea { -webkit-user-select: text; user-select: text; }',
     /* 手机端播放器列表本就隐藏表头，搜索面板同样隐藏列头，结果直接从数据行开始 */
     '  .pt-search-panel .pt-search-head { display:none !important; }',
-    /* 手机端搜索行排版完全复刻原生 .song-row（redesign.css @max-width:599px）：
-       封面 48px 在左、歌名/艺术家上下两行堆叠、时长靠右、操作列绝对定位最右。
-       原生手机端隐藏序号和专辑；搜索行的 DOM 没有 .song-copy 包裹，故用 grid
-       把 title/artist 放到同一列的第 1/2 行实现堆叠。 */
+    /* 手机端搜索行排版参照原生 .song-row（redesign.css @max-width:599px）：
+       序号窄列 + 封面 48px 在左、歌名/艺术家上下两行堆叠、时长靠右、操作列绝对定位最右。
+       搜索行的 DOM 没有 .song-copy 包裹，故用 grid 把 title/artist 放到同一列的第 1/2 行。 */
     '  .pt-search-panel .pt-search-row { position:relative; display:grid;',
-    '    grid-template-columns:48px minmax(0,1fr) auto; grid-template-rows:auto auto;',
-    '    column-gap:12px; align-items:center; padding:7px 56px 7px 12px;',
+    '    grid-template-columns:26px 48px minmax(0,1fr) auto; grid-template-rows:auto auto;',
+    '    column-gap:8px; align-items:center; padding:7px 56px 7px 8px;',
     '    min-height:62px; border-bottom:1px solid var(--md-outline-variant); }',
     '  .pt-search-panel .pt-search-row:last-child { border-bottom:0; }',
     /* 折叠/展开仍要生效：基础 2-class 隐藏规则会被上面的 2-class grid 覆盖，
        这里用 3-class 重新压住；展开规则同为 3-class 且在其后，恢复 grid。 */
     '  .pt-search-panel .pt-search-row.pt-local-fold { display:none; }',
     '  .pt-search-panel.pt-expanded .pt-local-fold { display:grid; }',
-    '  .pt-search-panel .pt-s-num, .pt-search-panel .pt-s-album { display:none; }',
-    '  .pt-search-panel .pt-s-cover { grid-column:1; grid-row:1 / span 2;',
+    '  .pt-search-panel .pt-s-album { display:none; }',
+    /* 手机端序号：窄列跨两行居中，与原生手机列表一致可见。 */
+    '  .pt-search-panel .pt-s-num { grid-column:1; grid-row:1 / span 2;',
+    '    min-width:0; width:26px; text-align:center; font-size:12px;',
+    '    color:var(--md-on-surface-variant); }',
+    '  .pt-search-panel .pt-s-cover { grid-column:2; grid-row:1 / span 2;',
     '    width:48px; height:48px; border-radius:8px; }',
-    '  .pt-search-panel .pt-s-title { grid-column:2; grid-row:1;',
+    '  .pt-search-panel .pt-s-title { grid-column:3; grid-row:1;',
     '    font-size:15px; color:var(--md-on-surface); }',
-    '  .pt-search-panel .pt-s-artist { grid-column:2; grid-row:2; flex:none; font-size:13px; }',
-    '  .pt-search-panel .pt-s-dur { grid-column:3; grid-row:1 / span 2; text-align:right; }',
+    '  .pt-search-panel .pt-s-artist { grid-column:3; grid-row:2; flex:none; font-size:13px; }',
+    '  .pt-search-panel .pt-s-dur { grid-column:4; grid-row:1 / span 2; text-align:right; }',
+    '  .pt-search-panel .pt-cat-row .pt-s-dur { display:none; }',
     '  .pt-search-panel .pt-s-action { position:absolute; right:8px; top:50%;',
     '    transform:translateY(-50%); opacity:1 !important; }',
     /* 手机端原生列表只留删除图标（.song-action-play{display:none}），搜索端对齐。 */
@@ -927,6 +979,12 @@
   var searchSeq = 0;
   var searchTimer = 0;
   var searchResults = [];
+  var searchData = null;      // /compat/library-search 的完整四分类数据
+  var activeTab = 'song';     // song | album | artist | playlist
+  var detailResults = null;   // 非 null 表示正在看专辑/歌手/歌单的曲目列表
+  var detailTitle = '';
+  var rowHtml; // 由 renderResults 惰性初始化，分类下钻的曲目列表复用同一套行渲染
+  var foldScrollTop = 0; // 展开本地歌曲前的滚动位置，收起时恢复，避免视图跳到在线段
 
   function escapeHtml(v) {
     return String(v == null ? '' : v)
@@ -987,6 +1045,10 @@
         // 统一浮层：桌面端与手机端都在面板里展示本地+在线全部结果，
         // 本地结果超 10 条折叠展开，避免桌面端内联列表被播放条遮挡的问题。
         var rows = (d && d.songs) || [];
+        searchData = d || {};
+        activeTab = 'song';
+        detailResults = null;
+        detailTitle = '';
         searchResults = rows;
         renderResults(d);
       })
@@ -996,9 +1058,92 @@
           + escapeHtml(String((e && e.message) || e)) + '</div>';
       });
   }
+  var TAB_DEFS = [
+    ['song', '歌曲', 'songs'],
+    ['album', '专辑', 'albums'],
+    ['artist', '歌手', 'artists'],
+    ['playlist', '歌单', 'playlists'],
+  ];
+  var CAT_LABEL = { album: '专辑', artist: '歌手', playlist: '歌单' };
+  function tabsHtml() {
+    var data = searchData || {};
+    return '<div class="pt-search-tabs">' + TAB_DEFS.map(function (t) {
+      var count = (data[t[2]] || []).length;
+      return '<button type="button" class="pt-search-tab'
+        + (activeTab === t[0] ? ' active' : '') + '" data-pt-tab="' + t[0] + '">'
+        + t[1] + '<em>' + count + '</em></button>';
+    }).join('') + '</div>';
+  }
+  function categoryRowsHtml(type, items) {
+    if (!items || !items.length) {
+      return '<div class="pt-search-empty">没有匹配的' + (CAT_LABEL[type] || '结果') + '</div>';
+    }
+    return items.map(function (item, i) {
+      var cover = item.cover_id
+        ? '<img class="pt-s-cover" src="' + escapeHtml(apiUrl('/compat/cover?coverId='
+          + encodeURIComponent(item.cover_id)))
+          + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+        : '';
+      return '<div class="pt-search-row pt-cat-row" data-pt-cat-idx="' + i
+        + '" role="button" tabindex="0">'
+        + '<span class="pt-s-num">' + (i + 1) + '</span>'
+        + cover
+        + '<span class="pt-s-title">' + escapeHtml(item.name) + '</span>'
+        + '<span class="pt-s-artist">' + escapeHtml(item.subtitle || '') + '</span>'
+        + '<span class="pt-s-dur">' + (item.track_count ? item.track_count + ' 首' : '') + '</span>'
+        + '<span class="pt-s-action pt-cat-next">›</span>'
+        + '</div>';
+    }).join('');
+  }
+  function renderDetail(name, count) {
+    panel.classList.remove('pt-expanded');
+    var head = '<div class="pt-detail-bar" data-pt-act="back">'
+      + '‹ 返回搜索结果 · ' + escapeHtml(name) + '</div>'
+      + '<div class="pt-detail-count">共 ' + count + ' 首</div>';
+    if (!count) {
+      panel.innerHTML = head + '<div class="pt-search-empty">该列表暂无可播放曲目</div>';
+      return;
+    }
+    var html = [head];
+    for (var i = 0; i < count; i++) {
+      html.push(rowHtml(detailResults[i], i, 'pt-search-row', i + 1, i % 2 === 1));
+    }
+    panel.innerHTML = html.join('');
+  }
+  function openCategory(type, idx) {
+    var key = type === 'artist' ? 'artists' : type + 's';
+    var items = (searchData && searchData[key]) || [];
+    var item = items[idx];
+    if (!item || !item.guid) return;
+    var seq = ++searchSeq;
+    panel.innerHTML = '<div class="pt-search-loading">正在加载' + CAT_LABEL[type] + '曲目…</div>';
+    fetchJson(apiUrl('/compat/library-search-detail?type=' + encodeURIComponent(type)
+      + '&guid=' + encodeURIComponent(item.guid) + '&page=1&size=200'))
+      .then(function (d) {
+        if (seq !== searchSeq) return;
+        detailResults = (d && d.songs) || [];
+        detailTitle = item.name;
+        searchResults = detailResults;
+        renderDetail(item.name, detailResults.length);
+      })
+      .catch(function (e) {
+        if (seq !== searchSeq) return;
+        panel.innerHTML = '<div class="pt-search-empty">加载失败：'
+          + escapeHtml(String((e && e.message) || e)) + '</div>';
+      });
+  }
   function renderResults(d) {
+    if (detailResults !== null) {
+      renderDetail(detailTitle, detailResults.length);
+      return;
+    }
     var n = searchResults.length;
     panel.classList.remove('pt-expanded');
+    if (activeTab !== 'song') {
+      var key = activeTab === 'artist' ? 'artists' : activeTab + 's';
+      panel.innerHTML = tabsHtml() + categoryRowsHtml(activeTab, (searchData && searchData[key]) || []);
+      return;
+    }
     var onlineCount = searchResults.filter(function (s) { return !!(s && s.is_online); }).length;
     // 表头与播放器列表同款 7 列（手机端 flex 下这些 span 自然横排，专辑/操作列 CSS 隐藏）。
     var head = '<div class="pt-search-head">'
@@ -1010,12 +1155,12 @@
     var emptyText = '没有匹配的在线歌曲，需安装' + extLink + '或更换音源';
     var emptyTip = '<div class="pt-search-empty">' + emptyText + '</div>';
     if (!n) {
-      panel.innerHTML = head + emptyTip;
+      panel.innerHTML = tabsHtml() + head + emptyTip;
       return;
     }
     // 分区渲染：本地结果（前 10 条，其余折叠）→ 展开按钮 → 在线结果 → 安装提示。
     // data-pt-idx 始终用 searchResults 原始下标，保证点击行能取到正确歌曲。
-    function rowHtml(s, idx, cls, num, odd) {
+    rowHtml = function (s, idx, cls, num, odd) {
       var cover = s.cover_url || '';
       var coverHtml = cover
         ? '<img class="pt-s-cover" src="' + escapeHtml(apiUrl(cover))
@@ -1048,7 +1193,7 @@
         + '<span class="pt-s-dur">' + fmtDur(s.duration) + '</span>'
         + '<span class="pt-s-action">' + actionHtml + '</span>'
         + '</div>';
-    }
+    };
     var localHtml = [];
     var onlineHtml = [];
     var localSeen = 0;
@@ -1069,7 +1214,7 @@
         localHtml.push(rowHtml(s, i, cls, localSeen, visibleRow % 2 === 1));
       }
     }
-    var html = [head].concat(localHtml);
+    var html = [tabsHtml(), head].concat(localHtml);
     if (foldedLocal > 0) {
       html.push('<div class="pt-fold-toggle" role="button" tabindex="0">'
         + '展开更多本地歌曲（还有 ' + foldedLocal + ' 首）</div>');
@@ -1102,6 +1247,11 @@
             artist: s.artist || '',
             cover_url: s.cover_url || s.cover || '',
             duration: s.duration || 0,
+            // 带上搜索结果的真实曲库/在线 id：ext 的 searchSongs() 在 register()
+            // 时已建立 id->guid 映射，收藏时 guidOf(id) 才能拿到 online: guid，
+            // 走 /favorite-track/create 触发 fnmusic-ext 收藏下载。缺了它后端只能
+            // 用 id=0，收藏时 guidOf(0) 落空，搜索点播的歌就加不进收藏。
+            song_id: s.id || 0,
           }),
         }).then(function (r) { return r.json(); });
       })
@@ -1208,10 +1358,36 @@
       });
   }
   panel.addEventListener('click', function (e) {
+    var tab = e.target && e.target.closest ? e.target.closest('[data-pt-tab]') : null;
+    if (tab) {
+      activeTab = tab.getAttribute('data-pt-tab');
+      detailResults = null;
+      detailTitle = '';
+      searchResults = (searchData && searchData.songs) || [];
+      panel.scrollTop = 0;
+      renderResults(searchData);
+      return;
+    }
+    var back = e.target && e.target.closest ? e.target.closest('.pt-detail-bar') : null;
+    if (back) {
+      detailResults = null;
+      detailTitle = '';
+      searchResults = (searchData && searchData.songs) || [];
+      panel.scrollTop = 0;
+      renderResults(searchData);
+      return;
+    }
+    var cat = e.target && e.target.closest ? e.target.closest('.pt-cat-row') : null;
+    if (cat) {
+      openCategory(activeTab, Number(cat.getAttribute('data-pt-cat-idx')));
+      return;
+    }
     var toggle = e.target && e.target.closest ? e.target.closest('.pt-fold-toggle') : null;
     if (toggle) {
       var expanded = panel.classList.toggle('pt-expanded');
       toggle.textContent = expanded ? '收起本地歌曲' : '展开更多本地歌曲';
+      if (expanded) foldScrollTop = panel.scrollTop;
+      else panel.scrollTop = foldScrollTop;
       return;
     }
     // 操作列按钮：播放/删除，命中即处理并 return，避免冒泡触发整行播放。
@@ -1230,6 +1406,12 @@
   });
   panel.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    var tab = e.target && e.target.closest ? e.target.closest('[data-pt-tab]') : null;
+    if (tab) { e.preventDefault(); tab.click(); return; }
+    var back = e.target && e.target.closest ? e.target.closest('.pt-detail-bar') : null;
+    if (back) { e.preventDefault(); back.click(); return; }
+    var cat = e.target && e.target.closest ? e.target.closest('.pt-cat-row') : null;
+    if (cat) { e.preventDefault(); cat.click(); return; }
     var toggle = e.target && e.target.closest ? e.target.closest('.pt-fold-toggle') : null;
     if (toggle) {
       e.preventDefault();
@@ -1351,7 +1533,33 @@
     if (document.body) document.body.classList.toggle('pt-search-mode', searchOpen && phone);
     if (searchOpen && focus) {
       var inp = s && s.querySelector('input');
-      if (inp) setTimeout(function () { try { inp.focus(); } catch (e) { /* ignore */ } }, 0);
+      if (inp) {
+        /* 光标“往后跳一格”根因：pt-open 切换后，input 从 display:none 变为
+           flex:1，同时 search-bar 从 padding:0（圆形按钮）变成 padding:0 14px
+           + gap:8px。若紧接着同一帧 focus，光标会按未展开的旧布局贴在放大镜旁，
+           重排后才被推到真正起点。先强制同步重排，让光标一次定位到最终位置。 */
+        void s.offsetWidth;
+        /* 必须在用户点击的同步调用栈里 focus，手机 WebView（iOS/Android）
+           才会拉起软键盘；放进 setTimeout 会脱离手势上下文，只亮光标不弹输入法。
+           同步已成功时绝不二次 focus——键盘弹起期间 WebView 会短暂失焦，再 focus
+           会把光标重定位。只有同步确实失败才安排延时兜底。 */
+        var focused = false;
+        try { inp.focus(); focused = (document.activeElement === inp); } catch (e) { /* ignore */ }
+        /* 明确把光标放到文本末尾（空串即起点），避免 WebView 沿用旧的光标偏移。 */
+        try {
+          if (typeof inp.setSelectionRange === 'function') {
+            var end = (inp.value || '').length;
+            inp.setSelectionRange(end, end);
+          }
+        } catch (e) { /* ignore */ }
+        if (!focused) {
+          setTimeout(function () {
+            if (document.activeElement !== inp) {
+              try { inp.focus(); } catch (e) { /* ignore */ }
+            }
+          }, 60);
+        }
+      }
     }
   }
   /* 关闭二级页（取消 / 放大镜 / 点外部 / Escape 共用）：
@@ -1437,6 +1645,17 @@
      状态放这里而不是 Vue，是为了让注入层 CSS 与 DOM 纠正都能读到同一份。 */
   var locatePinned = false;
 
+  // 旧 WebView 内核不支持 ':scope >' 选择器（会抛 SYNTAX_ERR：The string did
+  // not match the expected pattern.），统一用 children 遍历取直接子级。
+  function firstChildByClass(node, cls) {
+    if (!node) return null;
+    var children = node.children;
+    for (var i = 0; i < children.length; i++) {
+      if (children[i].classList && children[i].classList.contains(cls)) return children[i];
+    }
+    return null;
+  }
+
   function mount() {
     var toolbar = document.querySelector('.miot-page > .player-toolbar');
     // 设置页 / 全屏播放页没有工具行：不挂按钮、不显示状态灯。
@@ -1485,8 +1704,8 @@
     // 工具栏单图标按钮（现为「定位当前播放」）移到歌单选择框之前。Vue 的 v-if
     // 锚点会把它插回 .toolbar-field 之后，所以每次 mount 都幂等纠正一次；
     // 统一为「定位当前播放 / 歌单选择器 / 搜索 / 菜单按钮」。
-    var resume = toolbar.querySelector(':scope > .sl-button');
-    var field = toolbar.querySelector(':scope > .toolbar-field');
+    var resume = firstChildByClass(toolbar, 'sl-button');
+    var field = firstChildByClass(toolbar, 'toolbar-field');
     if (resume && field && field.previousElementSibling !== resume) {
       toolbar.insertBefore(resume, field);
     }
@@ -1540,7 +1759,7 @@
   (function () {
     function locateBtn() {
       var toolbar = document.querySelector('.miot-page > .player-toolbar');
-      return toolbar ? toolbar.querySelector(':scope > .sl-button') : null;
+      return firstChildByClass(toolbar, 'sl-button');
     }
     function setPinned(v) {
       locatePinned = v;

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import SectionCard from '../../ui/SectionCard.vue';
-import SettingRow from '../../ui/SettingRow.vue';
 import SlButton from '../../ui/SlButton.vue';
 import SlInput from '../../ui/SlInput.vue';
 import SlStatusChip from '../../ui/SlStatusChip.vue';
@@ -39,37 +38,20 @@ interface ApplyResult {
 const loading = ref(true);
 const saving = ref(false);
 const suggestBusy = ref(false);
-const error = ref('');
 const config = ref<PortConfig | null>(null);
 
 const controlInput = ref('');
 const consoleInput = ref('');
 
-// 应用端口后：服务重启提示与（仅限局域网直连场景的）新地址跳转。
-const applied = ref<ApplyResult | null>(null);
-const previousConsolePort = ref(0);
-
-const isDirectTcp = computed(() => {
-  const p = Number(window.location.port);
-  return p > 0 && p === previousConsolePort.value;
-});
-const newConsoleUrl = computed(() => {
-  if (!applied.value || !isDirectTcp.value) return '';
-  const proto = window.location.protocol;
-  const host = window.location.hostname;
-  return `${proto}//${host}:${applied.value.console_port}/`;
-});
-
 async function loadConfig(): Promise<void> {
   loading.value = true;
-  error.value = '';
   try {
     const cfg = await hostRequest<PortConfig>('GET', '/ports/config');
     config.value = cfg;
     controlInput.value = String(cfg.control_port);
     consoleInput.value = String(cfg.console_port);
   } catch (err) {
-    error.value = messageOf(err);
+    notify(messageOf(err), 'error');
   } finally {
     loading.value = false;
   }
@@ -101,7 +83,6 @@ const canSave = computed(() =>
 async function suggestPorts(): Promise<void> {
   if (suggestBusy.value) return;
   suggestBusy.value = true;
-  error.value = '';
   try {
     const res = await hostRequest<{ control_port: number; console_port: number }>(
       'GET',
@@ -111,7 +92,7 @@ async function suggestPorts(): Promise<void> {
     consoleInput.value = String(res.console_port);
     notify('已填入两个可用的随机端口', 'success');
   } catch (err) {
-    error.value = messageOf(err);
+    notify(messageOf(err), 'error');
   } finally {
     suggestBusy.value = false;
   }
@@ -119,19 +100,12 @@ async function suggestPorts(): Promise<void> {
 
 async function applyPorts(): Promise<void> {
   if (!canSave.value) return;
-  if (validationError.value) {
-    error.value = validationError.value;
-    return;
-  }
   saving.value = true;
-  error.value = '';
   try {
     const res = await hostRequest<ApplyResult>('POST', '/ports/apply', {
       control_port: Number(controlInput.value),
       console_port: Number(consoleInput.value),
     });
-    previousConsolePort.value = res.previous_console_port;
-    applied.value = res;
     state.portSetupPending = false;
     clearPortSetupPending();
     if (config.value) config.value = { ...config.value, pending: false };
@@ -141,7 +115,7 @@ async function applyPorts(): Promise<void> {
       notify('端口未变化，无需重启', 'info');
     }
   } catch (err) {
-    error.value = messageOf(err);
+    notify(messageOf(err), 'error');
   } finally {
     saving.value = false;
   }
@@ -150,7 +124,6 @@ async function applyPorts(): Promise<void> {
 async function keepDefault(): Promise<void> {
   if (saving.value) return;
   saving.value = true;
-  error.value = '';
   try {
     await hostRequest('POST', '/ports/setup-done');
     state.portSetupPending = false;
@@ -158,17 +131,10 @@ async function keepDefault(): Promise<void> {
     if (config.value) config.value = { ...config.value, pending: false };
     notify('已保持默认端口', 'success');
   } catch (err) {
-    error.value = messageOf(err);
+    notify(messageOf(err), 'error');
   } finally {
     saving.value = false;
   }
-}
-
-function openNewConsole(): void {
-  if (newConsoleUrl.value) window.location.href = newConsoleUrl.value;
-}
-function reloadPage(): void {
-  window.location.reload();
 }
 
 onMounted(loadConfig);
@@ -238,44 +204,7 @@ onMounted(loadConfig);
             @click="applyPorts"
           />
         </div>
-        <p v-if="error" class="field-error">{{ error }}</p>
         <p v-if="validationError" class="field-error">{{ validationError }}</p>
-      </div>
-    </SectionCard>
-
-    <SectionCard
-      v-if="applied"
-      title="已提交"
-      icon="check"
-      :tone="applied.changed ? 'default' : 'default'"
-      :description="applied.changed ? `服务正在以新端口重启（约 ${applied.restart_delay_seconds} 秒后生效）。` : '端口未变化，无需重启。'"
-    >
-      <div class="form-body">
-        <SettingRow title="控制层端口" :subtitle="`新值 ${applied.control_port}`">
-          <SlStatusChip :label="String(applied.control_port)" tone="success" />
-        </SettingRow>
-        <SettingRow title="控制台端口" :subtitle="`新值 ${applied.console_port}`">
-          <SlStatusChip :label="String(applied.console_port)" tone="success" />
-        </SettingRow>
-        <p class="field-help">
-          主入口为系统 socket，不受端口变更影响；稍等几秒刷新即可。
-        </p>
-        <div v-if="applied.changed" class="field-actions">
-          <SlButton
-            v-if="isDirectTcp"
-            variant="filled"
-            label="在新地址打开控制台"
-            icon="open_in_new"
-            @click="openNewConsole"
-          />
-          <SlButton
-            v-else
-            variant="outlined"
-            label="刷新页面"
-            icon="refresh"
-            @click="reloadPage"
-          />
-        </div>
       </div>
     </SectionCard>
 
@@ -290,11 +219,14 @@ onMounted(loadConfig);
 .port-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .port-field-label { font-size: 13px; color: var(--md-on-surface-variant, #555); }
 .port-suggest-btn, .port-save-btn { min-width: 0; width: 100%; }
-/* 「自动填充」保留原有圆角与边框样式，只把配色改成与「保存并应用」一致。 */
+/* 「自动填充」保留原有圆角与边框样式，只把配色改成与「保存并应用」一致。
+   tonal 基类是 space-between（给左文字右图标的下拉按钮用），这里改成居中，
+   让图标+文字与旁边 filled 的「保存并应用」一样居中对齐。 */
 .port-suggest-btn.sl-button-tonal {
   background: var(--md-primary);
   color: var(--md-on-primary);
   border-color: var(--md-primary);
+  justify-content: center;
 }
 /* 引导按钮靠卡片右下角，底部/右侧留出与标题一致的 18px，避免与卡片下边缘线重合 */
 .guide-actions { margin-top: 6px; padding: 0 18px 16px; justify-content: flex-end; }

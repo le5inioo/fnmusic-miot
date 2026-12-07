@@ -204,7 +204,8 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
       //    /compat/status 是给独立控制台用的只读能力状态（ext 可选增强标志），
       //    走 nodeconsole 的常规反代，令牌由它注入。
       if (pathname === '/health' || pathname === '/healthz' || pathname === '/sync'
-          || pathname === '/compat/status' || pathname === '/compat/library-search') {
+          || pathname === '/compat/status' || pathname === '/compat/library-search'
+          || pathname === '/compat/library-search-detail') {
         const result = await compat.handle(pathname, req, url);
         res.writeHead(result.statusCode || 200, result.headers || { 'Content-Type': 'application/json' });
         res.end(result.body ?? '');
@@ -270,6 +271,17 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
       const coverMatch = pathname.match(/^\/(?:api\/v1\/)?songs\/(\d+)\/cover$/);
       if (coverMatch) {
         const result = await coverHandler({ id: coverMatch[1] });
+        res.writeHead(result.statusCode, result.headers || {});
+        if (result.stream) result.stream.pipe(res); else res.end(result.body ?? '');
+        return;
+      }
+
+      // 2c) 分类封面：专辑/歌手/歌单没有曲库数字 id，带官方 coverId 走同一个代理。
+      //    与 2b 一样免鉴权，面板 <img> 直接可取。
+      if (pathname === '/compat/cover') {
+        const cid = String(url.searchParams.get('coverId') || '').trim();
+        const result = cid ? await coverHandler({ coverId: cid })
+          : { statusCode: 404, headers: {}, body: '' };
         res.writeHead(result.statusCode, result.headers || {});
         if (result.stream) result.stream.pipe(res); else res.end(result.body ?? '');
         return;

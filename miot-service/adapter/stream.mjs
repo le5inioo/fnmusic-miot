@@ -349,16 +349,17 @@ export function createLyricHandler({ fn, music, log }) {
 // Cover proxy: the official /static/cover endpoint is authx-signed, so the
 // browser cannot request it directly. Song.cover_url points here instead.
 export function createCoverHandler({ fn, music, log }) {
-  return async function handle({ id }) {
-    const song = music.songOf(Number(id));
-    const coverId = song?.cover_id || music.guidOf(id);
-    if (!coverId) return { statusCode: 404, headers: {}, body: '' };
+  return async function handle({ id, coverId }) {
+    // 专辑/歌手/歌单分类项没有曲库数字 id，直接带 coverId 走同一个官方封面代理。
+    const song = id == null ? null : music.songOf(Number(id));
+    const cid = coverId || song?.cover_id || (id == null ? '' : music.guidOf(id));
+    if (!cid) return { statusCode: 404, headers: {}, body: '' };
     try {
       await fn.login();
       const path = '/static/cover';
-      const query = { coverId: String(coverId) };
+      const query = { coverId: String(cid) };
       const r = await gatewayFetch(
-        fn.baseUrl + API_BASE + path + `?coverId=${encodeURIComponent(String(coverId))}`,
+        fn.baseUrl + API_BASE + path + `?coverId=${encodeURIComponent(String(cid))}`,
         {
           headers: {
             Accept: 'image/*',

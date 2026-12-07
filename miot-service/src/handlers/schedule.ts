@@ -138,10 +138,10 @@ export function registerScheduleHandlers(
   router.get('/schedules', async (req: HTTPRequest) => {
     try {
       const tasks = await configManager.getScheduledTasks();
-      const config = await configManager.getConfig();
       return jsonResponse({
         success: true,
-        data: { enabled: config.scheduled_tasks_enabled, tasks },
+        // 兼容旧字段：现在没有全局开关，enabled 表示「是否有启用的任务」
+        data: { enabled: tasks.some((task) => task.enabled), tasks },
       });
     } catch (e: any) {
       return jsonResponse({ success: false, error: e.message || String(e) });

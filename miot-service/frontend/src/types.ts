@@ -36,6 +36,9 @@ export interface MiotConfig {
   max_song_index: number;
   fnmusic_local_search_enabled: boolean;
   fnmusic_online_search_enabled: boolean;
+  fnmusic_local_search_limit: number;
+  fnmusic_online_search_limit: number;
+  fnmusic_playlist_search_limit: number;
   search_priority: 'parallel' | 'local_first' | 'external_first';
   music_api_model_disabled: string[];
   music_api_model_enabled: string[];
@@ -271,4 +274,9 @@ export interface SelectOption {
    * （`.playlist-select-item-name` 的 textContent），这里靠该字段还原。
    */
   searchText?: string;
+  /**
+   * 收起状态触发器上显示的短文本。缺省时用 label。
+   * 用于「对话测试」设备选择器：触发器只显示设备名，展开后仍显示「设备 · 账号」全名。
+   */
+  triggerLabel?: string;
 }

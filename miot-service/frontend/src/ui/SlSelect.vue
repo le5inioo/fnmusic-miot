@@ -24,8 +24,23 @@ const props = withDefaults(
     searchPlaceholder?: string;
     /** searchable 面板仍用自绘样式，但强制不显示顶部搜索行（选项多却不需要过滤时用）。 */
     hideSearch?: boolean;
+    /** 弹出面板最小宽度（px）。触发器做了紧凑显示（如只显示设备名）时，用它保证选项全名不被截断。 */
+    panelMinWidth?: number;
+    /** 按选项文字实际宽度自动调节面板宽度（夹在视口内）。适合收起态短名、展开态长全名的下拉。 */
+    autoWidth?: boolean;
+    /**
+     * 多选模式：modelValue 为逗号连接的 value 串（与单选共用 string 类型，不改 emit 签名）。
+     * 点选项切换选中、面板保持展开，点外部/Esc 才关闭；触发器文案为已选项 triggerLabel/label 串联。
+     */
+    multiple?: boolean;
+    /**
+     * 面板水平对齐：'start' 左对齐触发器（默认），'end' 右对齐触发器。
+     * 触发器贴近卡片右缘时（如对话测试的设备下拉），左对齐会把面板甩出卡片外，
+     * 用 'end' 让面板右缘贴触发器右缘（仍夹到视口内）。
+     */
+    align?: 'start' | 'end';
   }>(),
-  { placeholder: '请选择', allowEmpty: false, searchable: false, searchPlaceholder: '搜索', hideSearch: false },
+  { placeholder: '请选择', allowEmpty: false, searchable: false, searchPlaceholder: '搜索', hideSearch: false, panelMinWidth: 0, autoWidth: false, multiple: false, align: 'start' },
 );
 const emit = defineEmits<{ 'update:modelValue': [string] }>();
 const wrapper = ref<HTMLElement | null>(null);
@@ -36,9 +51,27 @@ const id = nextSelectId();
 // positionPanel 内部滚动让位时置位，用来吞掉由此产生的 scroll 回调，避免自激
 let repositioning = false;
 const opened = computed(() => openSelect.value === id);
-const label = computed(
-  () => props.options.find((option) => option.value === props.modelValue)?.label || props.placeholder,
-);
+// 多选模式：把逗号连接的 modelValue 拆成选中值集合；单选恒为空数组
+const selectedValues = computed(() => (props.multiple && props.modelValue ? props.modelValue.split(',') : []));
+// 当前项是否选中：多选查集合，单选沿用原 === 判断
+function isOn(value: string): boolean {
+  return props.multiple ? selectedValues.value.includes(value) : value === props.modelValue;
+}
+const label = computed(() => {
+  if (props.multiple) {
+    const values = selectedValues.value;
+    if (!values.length) return props.placeholder;
+    // 触发器文案按选项顺序串联已选项（triggerLabel 短名优先）
+    const text = props.options
+      .filter((option) => values.includes(option.value))
+      .map((option) => option.triggerLabel || option.label)
+      .join('、');
+    return text || props.placeholder;
+  }
+  const selected = props.options.find((option) => option.value === props.modelValue);
+  // 收起态可用 triggerLabel 只显示短名；展开后的选项行仍用完整 label。
+  return selected?.triggerLabel || selected?.label || props.placeholder;
+});
 
 // 选项少到一屏能看完时，搜索框只是白占一行，在 APP 上还多一个误触输入法的入口。
 const SEARCH_MIN_OPTIONS = 5;
@@ -96,6 +129,26 @@ function scrollNearestBy(el: HTMLElement, delta: number): number {
   return 0;
 }
 
+/**
+ * 按选项文字实测宽度算出面板该有多宽。用 canvas measureText 而不是读 DOM
+ * scrollWidth：面板此时刚渲染、宽度还是上一帧的值，scrollWidth 会被截断的
+ * 文本带着偏小；canvas 直接按选项的真实字体量全文，结果稳定。
+ * 搜索行单独让位（至少要能放下搜索框），最后夹到视口内。
+ */
+function measuredPanelWidth(fallback: number): number {
+  const option = panel.value?.querySelector<HTMLElement>('.sl-select-option');
+  if (!option) return fallback;
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return fallback;
+  const style = window.getComputedStyle(option);
+  ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  let textW = 0;
+  for (const option of props.options) textW = Math.max(textW, ctx.measureText(option.label).width);
+  // 面板左右各 1px 边框，再给搜索行留最低宽度。
+  return Math.ceil(textW + padX + PANEL_BORDER + (showSearch.value ? 160 : 0));
+}
+
 // 面板用 position: fixed + JS 坐标，逃逸滚动容器裁切。
 //
 // allowScroll 只在「刚打开」时为 true：APP 里插件视口只有 ~520 逻辑 px 高（宿主
@@ -144,14 +197,23 @@ function positionPanel(allowScroll = false): void {
   const top = placeBelow
     ? rect.bottom + PANEL_GAP
     : Math.max(VIEWPORT_EDGE, rect.top - height - PANEL_GAP);
+  // 触发器做紧凑显示后 rect.width 只够放短名，直接拿它当面板宽会把选项全名截成省略号。
+  // autoWidth 时按选项全文实测宽度伸缩；否则用 panelMinWidth 兜底。两者都夹到视口内。
+  const panelWidth = Math.min(
+    Math.max(rect.width, props.autoWidth ? measuredPanelWidth(props.panelMinWidth) : props.panelMinWidth),
+    window.innerWidth - VIEWPORT_EDGE * 2,
+  );
+  // align='end'：面板右缘贴触发器右缘（触发器在卡片右缘时面板不再甩出卡片外）；
+  // 两种模式都夹到视口内。VIEWPORT_EDGE 是左右安全边距。
+  const idealLeft = props.align === 'end' ? rect.right - panelWidth : rect.left;
   const left = Math.max(
     VIEWPORT_EDGE,
-    Math.min(rect.left, window.innerWidth - rect.width - VIEWPORT_EDGE),
+    Math.min(idealLeft, window.innerWidth - panelWidth - VIEWPORT_EDGE),
   );
   panelStyle.value = {
     left: `${Math.round(left)}px`,
     top: `${Math.round(top)}px`,
-    width: `${Math.round(rect.width)}px`,
+    width: `${Math.round(panelWidth)}px`,
   };
   // 高度给内层滚动容器，不能给 fixed 的外层（见 style.css .sl-select-panel 注释）。
   // 减 PANEL_BORDER 是外层的上下边框、再减搜索行。desiredH 已把边框算进面板外高，
@@ -176,6 +238,15 @@ function select(value: string) {
   // 对设备下拉等重操作，重复 emit 会连发 SSE 重连/后端请求，表现为点击后卡死。
   // opened 由 openSelect 同步计算，关掉后立刻为 false，用它挡住重复触发。
   if (!opened.value) return;
+  if (props.multiple) {
+    // 多选：切换选中并按选项顺序输出 value 串；面板保持展开，点外部/Esc 才关闭
+    const set = new Set(selectedValues.value);
+    if (set.has(value)) set.delete(value);
+    else set.add(value);
+    const ordered = props.options.filter((option) => set.has(option.value)).map((option) => option.value);
+    emit('update:modelValue', ordered.join(','));
+    return;
+  }
   openSelect.value = null;
   query.value = '';
   searchFocused.value = false;
@@ -240,7 +311,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- searchable 的下拉走自绘面板：原生 `<select>` 塞不进搜索框，只有浏览器自带的
+  <!-- 多选下拉强制走自绘面板：原生 `<select multiple>` 外观与交互（Ctrl 多选）在触屏上不可用。
+       searchable 的下拉同样走自绘面板：原生 `<select>` 塞不进搜索框，只有浏览器自带的
        「键入跳到首字母匹配项」，那是跳转而不是过滤，对中文歌单名基本不工作。
        代价：这几个下拉失去原生方向键选择与手机浏览器的系统选择器。
 
@@ -248,7 +320,7 @@ onBeforeUnmount(() => {
        在原生 select 与自绘面板之间来回换渲染分支、外观跳变。用 `searchable` 则规则
        完全对称 —— 选项少时同样是自绘面板、同样没有搜索行。 -->
   <div
-    v-if="searchable"
+    v-if="searchable || multiple"
     ref="wrapper"
     class="sl-select-wrap"
     :class="{ 'sl-select-wrap-open': opened }"
@@ -297,9 +369,9 @@ onBeforeUnmount(() => {
           v-for="option in rows"
           :key="option.value"
           class="sl-select-option"
-          :class="{ 'sl-select-option-on': option.value === modelValue }"
+          :class="{ 'sl-select-option-on': isOn(option.value) }"
           role="option"
-          :aria-selected="option.value === modelValue"
+          :aria-selected="isOn(option.value)"
           @click.stop.prevent="select(option.value)"
         >
           {{ option.label }}

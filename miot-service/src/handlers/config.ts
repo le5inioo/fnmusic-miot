@@ -38,6 +38,14 @@ function normalizeSearchPriority(value: unknown): SearchPriority {
     : 'parallel';
 }
 
+/** 搜索结果上限：正数才生效，夹到设置页与宿主 adapter 共用的区间。 */
+function normalizeSearchLimit(value: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0
+    ? Math.max(min, Math.min(max, Math.round(n)))
+    : fallback;
+}
+
 /** 解析请求体（兼容 Uint8Array 和 string） */
 function parseBody(req: HTTPRequest): any {
   if (!req.body) return {};
@@ -115,6 +123,9 @@ export function registerConfigHandlers(
           song_transition_offset: config.song_transition_offset ?? 0,
           fnmusic_local_search_enabled: config.fnmusic_local_search_enabled !== false,
           fnmusic_online_search_enabled: config.fnmusic_online_search_enabled !== false,
+          fnmusic_local_search_limit: normalizeSearchLimit(config.fnmusic_local_search_limit, 1, 500, 500),
+          fnmusic_online_search_limit: normalizeSearchLimit(config.fnmusic_online_search_limit, 1, 200, 30),
+          fnmusic_playlist_search_limit: normalizeSearchLimit(config.fnmusic_playlist_search_limit, 1, 500, 50),
           search_priority: normalizeSearchPriority(config.search_priority),
           music_api_model_disabled: config.music_api_model_disabled || [],
           music_api_model_enabled: config.music_api_model_enabled || [],
@@ -227,6 +238,16 @@ export function registerConfigHandlers(
       }
       if (body.fnmusic_online_search_enabled !== undefined) {
         config.fnmusic_online_search_enabled = !!body.fnmusic_online_search_enabled;
+      }
+      // 三个搜索结果上限：宿主 adapter 每次搜索读 storage 快照，保存后立即生效。
+      if (body.fnmusic_local_search_limit !== undefined) {
+        config.fnmusic_local_search_limit = normalizeSearchLimit(body.fnmusic_local_search_limit, 1, 500, 500);
+      }
+      if (body.fnmusic_online_search_limit !== undefined) {
+        config.fnmusic_online_search_limit = normalizeSearchLimit(body.fnmusic_online_search_limit, 1, 200, 30);
+      }
+      if (body.fnmusic_playlist_search_limit !== undefined) {
+        config.fnmusic_playlist_search_limit = normalizeSearchLimit(body.fnmusic_playlist_search_limit, 1, 500, 50);
       }
 
       // 更新 search_priority
@@ -373,15 +394,10 @@ export function registerConfigHandlers(
         await configManager.saveAIConfig(aiConfig);
       }
 
-      // 更新 scheduled_tasks_enabled（联动 Scheduler 启停）
+      // scheduled_tasks_enabled 仅为兼容旧客户端保留，不再联动 Scheduler：
+      // 定时任务已改为由单个任务的 enabled 控制，调度器在启动时常驻运行。
       if (body.scheduled_tasks_enabled !== undefined) {
-        const enabled = !!body.scheduled_tasks_enabled;
-        config.scheduled_tasks_enabled = enabled;
-        if (enabled) {
-          scheduler.start();
-        } else {
-          scheduler.stop();
-        }
+        config.scheduled_tasks_enabled = !!body.scheduled_tasks_enabled;
       }
 
       await configManager.saveConfig(config);

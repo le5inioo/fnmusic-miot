@@ -17,6 +17,8 @@ const emit = defineEmits<{
   'update:modelValue': [string];
   change: [];
   submit: [];
+  blur: [];
+  esc: [];
 }>();
 </script>
 
@@ -32,5 +34,7 @@ const emit = defineEmits<{
     @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     @change="emit('change')"
     @keyup.enter="emit('submit')"
+    @blur="emit('blur')"
+    @keydown.esc="emit('esc')"
   />
 </template>

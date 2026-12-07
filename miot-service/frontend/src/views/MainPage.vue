@@ -13,7 +13,7 @@ import SlSelect from '../ui/SlSelect.vue';
 import SlEmptyState from '../ui/SlEmptyState.vue';
 import { openSelect } from '../ui/selectState';
 import { navigation, openPage } from '../runtime';
-import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, messageOf, notify, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
+import { confirmAction, currentDevice, deviceName, ensureLibrarySongs, lastPlayedSong, messageOf, notify, playlistLabel, playSong, refreshAll, removeSongFromPlaylist, searchIsGlobal, selectPlaylist, state, visibleSongs } from '../store';
 import type { SelectOption, Song } from '../types';
 
 const playlistOptions = computed<SelectOption[]>(() => state.playlists.map((p) => ({ value: String(p.id), label: playlistLabel(p), searchText: p.name })));
@@ -255,6 +255,12 @@ function openDevicePicker() {
   navigation.devicePickerOpen = true;
 }
 async function play(song: Song, index: number) {
+  // 点当前正在播放（含暂停）的歌：重新下发 /player/play 会从头开始，
+  // 改为直接展开播放器，接着听、在播放器里控制进度。
+  if (state.player.current_song?.id === song.id) {
+    openPage('player');
+    return;
+  }
   try { await playSong(song, index); } catch (error) { /* store already presents the error */ notifyLocal(error); }
 }
 // 临时歌单（id<0，语音"播放歌手X"生成的一次性队列）不允许"删除"：它本来就不落库，
@@ -321,21 +327,26 @@ function scrollToIndex(index: number, attempt = 0): void {
   });
 }
 async function locateCurrentSong() {
-  const current = state.player.current_song;
+  // 有正在播放的歌就定位它；没有则退而求其次，定位当前歌单里上次播到的那首，
+  // 让按钮在「播放器空闲」时也有明确用途，而不是静默无反应。
+  const current = state.player.current_song || lastPlayedSong.value;
   if (!current) return;
   // 当前播放可能来自别的歌单：先按播放器上报的 playlist_id / playlist_name
-  // 找到它所属的歌单并切过去（与初次进入时的选单口径保持一致）。
-  const statusPlaylistId = state.player.playlist_id;
-  const matchedById = statusPlaylistId === undefined || statusPlaylistId === null
-    ? undefined
-    : state.playlists.find((playlist) => String(playlist.id) === String(statusPlaylistId));
-  const target = matchedById || (
-    state.player.playlist_name
-      ? state.playlists.find((playlist) => playlist.name === state.player.playlist_name)
-      : undefined
-  );
-  if (target && String(target.id) !== state.selectedPlaylistId) {
-    await selectPlaylist(String(target.id));
+  // 找到它所属的歌单并切过去（与初次进入时的选单口径保持一致）。降级到
+  // lastPlayedSong 时它本就属于当前歌单，不需要切单。
+  if (state.player.current_song) {
+    const statusPlaylistId = state.player.playlist_id;
+    const matchedById = statusPlaylistId === undefined || statusPlaylistId === null
+      ? undefined
+      : state.playlists.find((playlist) => String(playlist.id) === String(statusPlaylistId));
+    const target = matchedById || (
+      state.player.playlist_name
+        ? state.playlists.find((playlist) => playlist.name === state.player.playlist_name)
+        : undefined
+    );
+    if (target && String(target.id) !== state.selectedPlaylistId) {
+      await selectPlaylist(String(target.id));
+    }
   }
   // selectPlaylist 已等歌曲加载完；再等一帧让列表渲染出来，然后滚到那首歌。
   await nextTick();

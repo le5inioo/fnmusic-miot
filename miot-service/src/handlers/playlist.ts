@@ -550,8 +550,11 @@ export function registerPlaylistHandlers(
         return jsonResponse({ success: false, error: 'device_id and url are required' });
       }
       const manager = await playlistManagerMap.getOrCreate(account_id, device_id);
+      // 搜索点播带 song_id 时保留真实 id：ext 的 searchSongs() 已为它建立
+      // id->guid 映射，收藏时 guidOf(id) 才能拿到 online: guid 并触发收藏下载。
+      // 语音点播等不带 song_id 的旧路径仍用 0（跳过预取/上报/持久化）。
       const song = {
-        id: 0,
+        id: Math.max(0, Number(body.song_id) || 0),
         type: 'remote',
         title: String(title || ''),
         artist: String(artist || ''),

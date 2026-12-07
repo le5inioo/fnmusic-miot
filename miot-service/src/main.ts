@@ -201,10 +201,8 @@ async function onInit(): Promise<void> {
     voiceDispatcher.submit(msg);
   });
 
-  // 根据配置启动后台服务
-  if (pluginConfig.scheduled_tasks_enabled) {
-    scheduler.start();
-  }
+  // 定时任务不再有全局总开关：调度器常驻，由每个任务自身的 enabled 决定是否执行
+  scheduler.start();
   if (pluginConfig.conversation_monitor_enabled) {
     conversationMonitor.start().catch(e => {
       songloft.log.error('conversationMonitor.start failed: ' + String(e));

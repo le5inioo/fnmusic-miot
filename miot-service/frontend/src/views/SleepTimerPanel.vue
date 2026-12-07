@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { sleepTimerLabel } from '../sleepTimer';
 import type { SleepTimerStatus } from '../types';
+import { notify } from '../store';
 import SlButton from '../ui/SlButton.vue';
 import SlIcon from '../ui/SlIcon.vue';
 import SlInput from '../ui/SlInput.vue';
@@ -23,18 +24,15 @@ const emit = defineEmits<{
 
 const customMode = ref<'time' | 'songs' | ''>('');
 const customValue = ref('');
-const customError = ref('');
 const statusLabel = computed(() => sleepTimerLabel(props.status));
 
 function choose(mode: 'time' | 'songs', value: number): void {
-  customError.value = '';
   emit('set', mode, value);
 }
 
 function showCustom(mode: 'time' | 'songs'): void {
   customMode.value = mode;
   customValue.value = '';
-  customError.value = '';
 }
 
 function submitCustom(): void {
@@ -42,7 +40,8 @@ function submitCustom(): void {
   const value = Number(customValue.value.trim());
   const max = customMode.value === 'time' ? 999 : 99;
   if (!Number.isInteger(value) || value < 1 || value > max) {
-    customError.value = `请输入 1-${max} 的整数`;
+    // 校验失败改为气泡提示，不再在面板里显示红字。
+    notify(`请输入 1-${max} 的整数`, 'warning');
     return;
   }
   choose(customMode.value, value);
@@ -69,7 +68,6 @@ function submitCustom(): void {
       <div class="grid-cell"><SlInput v-model="customValue" type="number" placeholder="分钟 (1-999)" aria-label="自定义分钟数" @submit="submitCustom" /></div>
       <SlButton variant="filled" label="设定" :disabled="busy" @click="submitCustom" />
     </div>
-    <span v-if="customMode === 'time' && customError" class="sleep-timer-error">{{ customError }}</span>
   </div>
 
   <div v-if="!isLive" class="sleep-timer-section sleep-timer-section-bordered">
@@ -84,6 +82,5 @@ function submitCustom(): void {
       <div class="grid-cell"><SlInput v-model="customValue" type="number" placeholder="歌曲数 (1-99)" aria-label="自定义歌曲数" @submit="submitCustom" /></div>
       <SlButton variant="filled" label="设定" :disabled="busy" @click="submitCustom" />
     </div>
-    <span v-if="customMode === 'songs' && customError" class="sleep-timer-error">{{ customError }}</span>
   </div>
 </template>
