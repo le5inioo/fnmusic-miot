@@ -1,7 +1,9 @@
 #!/bin/bash
-# App Center start/stop/status for fnmusic-miot（原生部署：systemd 单元承载）。
-#   start  = 写单元、enable、restart，并等到 .env 配置的两个端口都就绪
-#   stop   = 停单元并清理网关 socket
+# App Center start/stop/status for fnmusic-miot（run-as=package）。
+# 平台以应用专用包用户调用本脚本，并负责开机恢复；这里用 PID 文件管理
+# runtime/start.mjs 常驻进程，不触碰任何系统级服务配置。
+#   start  = 后台启动 runtime/start.mjs、落 PID，并等两个端口就绪
+#   stop   = SIGTERM 优雅停进程（级联停子进程）并清 socket
 #   status = exit 0 running / exit 3 stopped
 set -uo pipefail
 
@@ -22,25 +24,22 @@ case "${1:-}" in
             fnmusic_miot_fail "Node.js 版本过低（${NODE_BIN} 为 v${NODE_MAJOR}）：请安装 v18 及以上版本"
         fi
 
-        fnmusic_miot_write_unit "${NODE_BIN}" || fnmusic_miot_fail "写入 systemd 单元失败（${MIOT_UNIT_PATH}）"
-        systemctl enable "${MIOT_UNIT_NAME}" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
-        if ! fnmusic_miot_run_logged systemctl restart "${MIOT_UNIT_NAME}"; then
-            fnmusic_miot_fail_from_log "启动失败"
+        fnmusic_miot_prepare_runtime_user
+        if ! fnmusic_miot_start_process "${NODE_BIN}"; then
+            fnmusic_miot_fail_from_log "启动失败（无法拉起 runtime/start.mjs）"
         fi
         if ! fnmusic_miot_wait_ready 25; then
-            journalctl -u "${MIOT_UNIT_NAME}" -n 15 --no-pager >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
             echo "[fnmusic-miot] $(fnmusic_miot_ports_diagnosis)" >> "${FNMUSIC_MIOT_DURABLE_LOG}" 2>&1 || true
             fnmusic_miot_fail_from_log "启动超时：控制层($(fnmusic_miot_control_port)) / 控制台($(fnmusic_miot_console_port)) 未在 25 秒内就绪；$(fnmusic_miot_ports_diagnosis)"
         fi
         exit 0
         ;;
     stop)
-        systemctl stop "${MIOT_UNIT_NAME}" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
-        rm -f "${MIOT_SOCKET}" 2>/dev/null || true
+        fnmusic_miot_stop_service
         exit 0
         ;;
     status)
-        if fnmusic_miot_unit_active; then
+        if fnmusic_miot_process_active; then
             exit 0
         fi
         exit 3

@@ -1,5 +1,6 @@
 #!/bin/bash
-# 应用文件落盘后：写 .env → 建数据目录 → 写 systemd 单元 → 启动并探活。
+# 应用文件落盘后：写 .env → 建数据目录 → 拉起常驻进程 → 探活。
+# run-as=package：全程以应用包用户执行，不触碰任何系统级服务配置。
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,29 +16,18 @@ fnmusic_miot_env_setup
 NODE_BIN="$(fnmusic_miot_find_node)"
 [ -n "${NODE_BIN}" ] || fnmusic_miot_fail "未检测到 Node.js 运行时：请在应用中心安装 nodejs_v22（需 v20 及以上）后重试"
 
-mkdir -p "${MIOT_DATA_ROOT}/miot" "${MIOT_LOG_DIR}" 2>/dev/null || true
-chmod 0755 "${MIOT_REPO_DIR}" 2>/dev/null || true
+fnmusic_miot_prepare_runtime_user
 
-if ! fnmusic_miot_write_unit "${NODE_BIN}"; then
-    fnmusic_miot_remove_unit
-    fnmusic_miot_fail "写入 systemd 单元失败（${MIOT_UNIT_PATH}）"
-fi
-systemctl enable "${MIOT_UNIT_NAME}" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
-
-if ! fnmusic_miot_run_logged systemctl restart "${MIOT_UNIT_NAME}"; then
-    journalctl -u "${MIOT_UNIT_NAME}" -n 15 --no-pager >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
-    fnmusic_miot_remove_unit
-    fnmusic_miot_fail_from_log "安装失败"
+if ! fnmusic_miot_start_process "${NODE_BIN}"; then
+    fnmusic_miot_fail_from_log "安装失败（无法拉起 runtime/start.mjs）"
 fi
 
 if ! fnmusic_miot_wait_ready 30; then
-    journalctl -u "${MIOT_UNIT_NAME}" -n 20 --no-pager >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
     echo "[fnmusic-miot] $(fnmusic_miot_ports_diagnosis)" >> "${FNMUSIC_MIOT_DURABLE_LOG}" 2>&1 || true
-    fnmusic_miot_remove_unit
     fnmusic_miot_fail_from_log "安装失败：控制层($(fnmusic_miot_control_port)) / 控制台($(fnmusic_miot_console_port)) 未在 30 秒内就绪；$(fnmusic_miot_ports_diagnosis)"
 fi
 
-echo "[fnmusic-miot] 安装完成 node=${NODE_BIN} unit=${MIOT_UNIT_NAME}" >> "${FNMUSIC_MIOT_LOG}"
+echo "[fnmusic-miot] 安装完成 node=${NODE_BIN} pid=$(fnmusic_miot_read_pid)" >> "${FNMUSIC_MIOT_LOG}"
 
 # 首次安装引导：面板首次打开直接跳到「设置 → 服务端口」，让用户确认/填写端口。
 # fnOS 的 appcenter 覆盖安装实际是 uninstall → install，仍会走 install_callback；

@@ -152,7 +152,7 @@ function setSwitch(key: keyof typeof state.config, value: boolean) { void saveCo
     </template>
     <SettingRow title="封面缺失兜底图" class="cover-fallback-row">
       <div class="cover-fallback-control">
-        <SlSelect :model-value="coverSelectValue" :options="coverSelectOptions" aria-label="封面缺失兜底图" searchable hide-search @update:model-value="onCoverSelect" />
+        <SlSelect :model-value="coverSelectValue" :options="coverSelectOptions" aria-label="封面缺失兜底图" searchable hide-search align="end" :panel-min-width="150" @update:model-value="onCoverSelect" />
         <img v-if="coverPreview" :src="coverPreview" alt="封面缺失兜底图预览" />
       </div>
     </SettingRow>
@@ -194,10 +194,18 @@ function setSwitch(key: keyof typeof state.config, value: boolean) { void saveCo
 /* 「封面缺失兜底图」标题、下拉、预览图同一行；56px 预览图上下各留 4px，
    避免图片边缘与行分割线重合。 */
 .cover-fallback-row { min-height: 64px !important; padding-top: 4px !important; padding-bottom: 4px !important; }
-.cover-fallback-control { display: flex; align-items: center; gap: 8px; flex: 0 1 clamp(140px, 63vw, 448px); min-width: 0; }
+/* 下拉选框宽度不随已选项文字长短伸缩：给下拉固定 flex-basis 150px（比原来 80px
+   宽约 50%），收起时宽度恒定；panel-min-width 150 + align=end 让展开面板右缘贴
+   触发器右缘、不甩出卡片，长选项完整可见。
+   一套规则不分桌面/手机（真机 WebView 视口常 >599px，媒体查询不生效导致手机端
+   一直没缩窄）：控件组可收缩（flex:0 1 auto），收缩交给下拉（min-width:110px
+   保底仍放得下最长选项「所念皆星河」），预览图 56px 固定、margin-right:0 贴右，
+   无右边距留白、也不溢出卡片。 */
+.cover-fallback-row :deep(.setting-row-control) { flex: 0 1 auto; min-width: 0; }
+.cover-fallback-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cover-fallback-control :deep(.sl-select-wrap),
-.cover-fallback-control :deep(.sl-select) { flex: 1 1 auto; min-width: 0; }
-.cover-fallback-control img { flex: 0 0 56px; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.cover-fallback-control :deep(.sl-select) { flex: 0 1 150px; min-width: 110px; }
+.cover-fallback-control img { flex: 0 0 56px; width: 56px; height: 56px; object-fit: cover; border-radius: 8px; margin-right: 0; }
 .custom-cover-fields { display: flex; flex-direction: column; gap: 12px; }
 .cover-search-row { display: flex; gap: 8px; align-items: center; }
 .cover-search-row :deep(.sl-input) { flex: 1; min-width: 0; }

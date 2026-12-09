@@ -1,6 +1,6 @@
 import type { ConversationMessage } from '../types';
 
-export type VoiceIntentReason = 'question' | 'domain' | 'phrase' | 'native_reply' | 'none';
+export type VoiceIntentReason = 'question' | 'music' | 'domain' | 'phrase' | 'native_reply' | 'none';
 
 /** 一条轮询语音的意图分类，决定它能不能被交给 AI 对话代答。 */
 export interface VoiceIntent {
@@ -26,6 +26,13 @@ const CONTROL_DOMAIN_RE = /miot|iot|smart|home|device|control|scene|switch|light
 
 // 小爱已执行完毕的确认语。必须同时带控制动词，避免把「好的，给你讲个笑话」误判成设备指令。
 const NATIVE_CONFIRM_RE = /^(?:好的?|好嘞|没问题|收到|已经|已|为您|正在|马上|这就)/;
+
+// 音乐内容线索：一旦语音里带这些词，就是「想听歌/搜歌」而不是设备控制。
+// 必须与 native_reply 判据互斥：小爱常把「随机播放李志的歌」误答成
+// 「没问题，已设置为随机播放」，确认语里只有动作词、没有家居对象词，
+// 若据此判 native → bypass=true，dispatcher 会跳过 AI 口令分析，
+// 最后只剩固定的「随机播放」口令被执行，歌没搜也没播。
+const MUSIC_CONTENT_RE = /歌|曲|专辑|播放列表|歌手|音乐|唱|播放|下一首|上一首|收藏/;
 
 export function isQuestionLike(text: string): boolean {
   return QUESTION_RE.test(text);
@@ -67,20 +74,28 @@ export function classifyVoiceIntent(message: ConversationMessage, text: string):
   if (isQuestionLike(query))
     return { native: false, reason: 'question', question: true };
 
+  // ① 音乐内容优先：带「歌/曲/播放」等词的语音交给音乐口令链 + AI 口令分析，
+  // 不能被下面任何设备控制判据（尤其是 native_reply）劫持成 native。
+  if (MUSIC_CONTENT_RE.test(query))
+    return { native: false, reason: 'music', question: false };
+
   const first = message?.message?.response?.answer?.[0];
 
-  // ① 结构化意图（ubus 路径）。音乐域不含这些词，不会被误判。
+  // ② 结构化意图（ubus 路径）。音乐域不含这些词，不会被误判。
   const domain = `${first?.domain || ''} ${first?.action || ''}`;
   if (CONTROL_DOMAIN_RE.test(domain))
     return { native: true, reason: 'domain', question: false };
 
-  // ② 文本特征：动作 + 设备 / 家居对象。
+  // ③ 文本特征：动作 + 设备 / 家居对象。
   if (CONTROL_ACTION_RE.test(query) && CONTROL_TARGET_RE.test(query))
     return { native: true, reason: 'phrase', question: false };
 
-  // ③ 云端已播报执行确认：说明小爱已经处理完，插件不该再代答一次。
+  // ④ 云端已播报执行确认：说明小爱已经处理完，插件不该再代答一次。
+  // 与 phrase 判据对齐，必须同时命中家居对象词：只有确认语 + 动作词时，
+  // 「没问题，已设置为随机播放」这类音乐确认语会被误判成设备控制。
   const reply = (first?.content || '').trim();
-  if (reply && reply.length <= 80 && NATIVE_CONFIRM_RE.test(reply) && CONTROL_ACTION_RE.test(reply))
+  if (reply && reply.length <= 80 && NATIVE_CONFIRM_RE.test(reply)
+      && CONTROL_ACTION_RE.test(reply) && CONTROL_TARGET_RE.test(reply))
     return { native: true, reason: 'native_reply', question: false };
 
   return { native: false, reason: 'none', question: false };

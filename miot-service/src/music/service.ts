@@ -161,6 +161,21 @@ const BUILTIN_PLAY_KEYWORDS = [
   '来首歌', '点首歌', '点歌', '听歌', '放音乐', '放歌', '播放',
 ];
 
+/**
+ * 「随机播放李志的歌」这类句式：播放模式词（随机/顺序/循环播放）只是修饰，
+ * 真正意图是点播歌手/歌曲。若把 set_play_mode 当固定口令匹配上，dispatcher
+ * 会在 fixed control 分支直接 return（见 voicecmd/dispatcher.ts），AI 口令分析
+ * 没有机会跑，结果只切了播放模式、歌没搜也没播。
+ * 识别条件：模式关键词自带「播放」二字，且后面还跟着实质内容。
+ * 单独的「随机播放」「顺序播放」argument 为空，不受影响。
+ */
+function isModeWithContent(match: MatchResult): boolean {
+  if (match.command.type !== 'set_play_mode' || !/播放/.test(match.keyword)) return false;
+  // 只针对「随机播放XX的歌」这类「模式词 + 歌手/歌名 + 的歌」句式。
+  // 「随机播放列表循环」等 argument 不匹配，仍是模式控制，不受影响。
+  return /^(.{1,20}?)的(歌|歌曲|曲子|音乐)$/.test(match.argument.trim());
+}
+
 // 「播放音乐」这类无歌名口令在无活动队列时的兜底源：音乐库全部歌曲。
 // 该 id 必须与 miot-service/adapter/songs.mjs 的 VIRTUAL_ID_BASE 一致，
 // 否则桥接层加载不到全库虚拟视图。
@@ -873,14 +888,18 @@ export class MusicCommandService {
           // 序号口令必须包含完整有效的序号，不能把“播放第一周”等名称当作跳播。
           if (item.cmd.type === 'play_index' && parseSongIndex(q.slice(idx)) <= 0) continue;
           const kwLen = Array.from(keyword).length;
+          const candidate: MatchResult = {
+            command: item.cmd,
+            keyword,
+            argument: q.slice(idx + keyword.length).trim(),
+          };
+          // 「随机播放李志的歌」：让位给「播放」搜索口令，否则固定口令抢先
+          // 执行 set_play_mode 后 dispatcher 直接 return，歌没搜也没播。
+          if (isModeWithContent(candidate)) continue;
           if (kwLen > bestKeywordLen || (kwLen === bestKeywordLen && item.priority < bestPriority)) {
             bestKeywordLen = kwLen;
             bestPriority = item.priority;
-            bestMatch = {
-              command: item.cmd,
-              keyword,
-              argument: q.slice(idx + keyword.length).trim(),
-            };
+            bestMatch = candidate;
           }
         }
       }
@@ -1286,6 +1305,18 @@ export class MusicCommandService {
    * 翻译自 Go 版本: voicecmd/engine.go executePlaySong
    */
   private async executePlaySong(songName: string, accountId: string, deviceId: string, artist?: string): Promise<PlayedSong | null> {
+    // 「随机播放李志的歌」让位给 play_song 后，argument 是整句「李志的歌」。
+    // 这不是歌名而是「歌手 + 口语后缀」，应交给 play_artist 按歌手搜整批曲目；
+    // 直接按歌名搜「李志的歌」会 0 命中。只在后缀句式明确时才转向，正常歌名不动。
+    const spokenArtist = songName.match(/^(.{1,20}?)的(?:歌|歌曲|曲子|音乐)$/u);
+    if (spokenArtist && !artist) {
+      const name = spokenArtist[1].trim();
+      if (name) {
+        songloft.log.info(`[MusicCommandService] Play song → artist from spoken suffix: "${songName}" → "${name}"`);
+        return this.executePlayArtist(name, accountId, deviceId);
+      }
+    }
+
     this.cancelPendingResume(accountId, deviceId);
     const pm = await this.playlistManagerMap.getOrCreate(accountId, deviceId);
 

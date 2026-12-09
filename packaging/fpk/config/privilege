@@ -1,6 +1,8 @@
 {
     "defaults":
     {
-        "run-as": "root"
-    }
+        "run-as": "package"
+    },
+    "username": "fnmusic-miot",
+    "groupname": "fnmusic-miot"
 }

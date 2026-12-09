@@ -102,7 +102,18 @@ def probe(base: str, token: str, timeout: float) -> bool:
     opener = urllib.request.build_opener(*handlers)
     try:
         with opener.open(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode("utf-8", "replace"))
+            raw = resp.read()
+            ctype = resp.headers.get("Content-Type", "(none)")
+            try:
+                payload = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                # 网关未带会话时对所有 /music/api/v1/* 兜底返回 200 + 登录页 HTML。
+                # 只报 "Expecting value: line 1 column 1" 无法判断请求打到了网页，
+                # 补上 status / content-type / 响应前 80 字节，便于一眼识别。
+                preview = " ".join(raw[:80].decode("utf-8", "replace").split())
+                log("probe failed for %s...: non-JSON HTTP %s content-type=%s body=%s" % (
+                    token[:8], getattr(resp, "status", "?"), ctype, preview))
+                return False
             return payload.get("code") == 0
     except (urllib.error.URLError, OSError, ValueError, TimeoutError) as exc:
         log("probe failed for %s...: %s" % (token[:8], exc))

@@ -1,6 +1,8 @@
 #!/bin/bash
 # Shared helpers for fnmusic-miot App Center lifecycle scripts (sourced, not run).
-# 原生部署版：不再依赖 Docker，运行期由 systemd 单元 fnmusic-miot.service 承载。
+# 原生部署版：不再依赖 Docker。应用以 run-as=package 的包用户运行，由 cmd/main
+# 用 PID 文件管理 runtime/start.mjs 常驻进程（平台托管生命周期，不建系统级
+# 进程由平台托管生命周期）。runtime/start.mjs 自身守护两个子进程。
 # The sourcing script must set SELF_DIR to its own directory first.
 
 FNMUSIC_MIOT_APP_ROOT="$(cd "${SELF_DIR}/.." && pwd)"
@@ -23,12 +25,16 @@ if [ -n "${MIOT_REPO_DIR}" ]; then
 else
     MIOT_APPDIR="${FNMUSIC_MIOT_APP_ROOT}"
 fi
-MIOT_UNIT_NAME="fnmusic-miot.service"
-MIOT_UNIT_PATH="/etc/systemd/system/${MIOT_UNIT_NAME}"
-MIOT_SOCKET="${MIOT_APPDIR}/fnmusic-miot.sock"
 # 运行期数据（token / storage.json / 日志）必须放在升级不会覆盖的位置。
 # repo/ 在升级时会被新包整体替换，所以数据落 appdata/var 而不是 repo/miot-data。
 MIOT_DATA_ROOT="${TRIM_PKGVAR:-/vol1/@appdata/fnmusic-miot}/var"
+# 进程托管改用 PID 文件（放在不会随升级清空的 appdata/var 下），不再创建
+# 主机级服务配置。平台负责调用 cmd/main 的 start/stop/status
+# 与开机恢复；runtime/start.mjs 自身守护两个子进程。
+# 注意：MIOT_PID_FILE 必须在 MIOT_DATA_ROOT 之后定义，否则路径会变成
+# /fnmusic-miot.pid（包用户无权写根目录），start 必失败。
+MIOT_PID_FILE="${MIOT_DATA_ROOT}/fnmusic-miot.pid"
+MIOT_SOCKET="${MIOT_APPDIR}/fnmusic-miot.sock"
 MIOT_LOG_DIR="${MIOT_DATA_ROOT}/logs"
 FNMUSIC_MIOT_LOG="${TRIM_PKGVAR:-/tmp}/fnmusic-miot.log"
 mkdir -p "$(dirname "${FNMUSIC_MIOT_LOG}")" 2>/dev/null || true
@@ -187,31 +193,119 @@ fnmusic_miot_node_major() {
 }
 
 # ------------------------------------------------------------------------------
-# systemd 单元安装/移除
+# 进程托管（run-as=package）
+# 平台以包用户运行 cmd/main 的 start/stop/status 并负责开机恢复；这里只用
+# PID 文件管理 runtime/start.mjs 这一个常驻进程。它自身再守护 miot/console
+# 两个子进程（见 runtime/start.mjs），由平台托管生命周期。
 # ------------------------------------------------------------------------------
-fnmusic_miot_write_unit() {
-    local node_bin="$1" tpl="${SELF_DIR}/fnmusic-miot.service.in" tmp
-    [ -f "${tpl}" ] || return 1
+
+# 读取 PID 文件的第一行；文件不存在/内容非法时返回空串。
+fnmusic_miot_read_pid() {
+    local pid=""
+    [ -f "${MIOT_PID_FILE}" ] || return 0
+    pid="$(head -n1 "${MIOT_PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
+    case "${pid}" in ''|*[!0-9]*) return 0 ;; esac
+    printf '%s' "${pid}"
+}
+
+# 进程是否仍在运行，且确实是本应用的 runtime/start.mjs（防止 PID 复用误判）。
+fnmusic_miot_pid_alive() {
+    local pid="$1" cmdline
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null || return 1
+    cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null)"
+    case "${cmdline}" in
+        *runtime/start.mjs*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+fnmusic_miot_process_active() {
+    local pid
+    pid="$(fnmusic_miot_read_pid)"
+    fnmusic_miot_pid_alive "${pid}"
+}
+
+# 环境准备（包用户自身执行）：只需建目录、清旧 socket。不做 chown/setfacl —— 
+# package 模式下脚本已是应用用户，无特权也不应触碰其他应用的权限模型。
+# appdata/var 属主由平台在安装时按包用户自动设置；曲库 DB 的读 ACL 若历史
+# 安装已加则继续有效，全新安装下 DB 为 644、db 目录 755，只需 trim.music
+# 父目录的 x 权限（该目录为 root:root 770，属 fnOS 自身管理）。
+fnmusic_miot_prepare_runtime_user() {
+    mkdir -p "${MIOT_DATA_ROOT}/miot" "${MIOT_LOG_DIR}" 2>/dev/null || true
+    rm -f "${MIOT_SOCKET}" 2>/dev/null || true
+    echo "[fnmusic-miot] 运行用户已准备: $(id -un 2>/dev/null) (appdata=${MIOT_APPDATA_ROOT})" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
+}
+
+# 后台启动常驻进程并落 PID。NODE_BIN / ENV_FILE 由调用方传入。
+# 用 setsid + nohup 脱离调用方终端，保证 cmd/main 返回后进程继续存活。
+fnmusic_miot_start_process() {
+    local node_bin="$1" pid
     [ -n "${MIOT_REPO_DIR}" ] || return 1
-    tmp="$(mktemp 2>/dev/null || echo /tmp/fnmusic-miot.unit.$$)"
-    sed -e "s#@REPO@#${MIOT_REPO_DIR}#g" -e "s#@NODE@#${node_bin}#g" \
-        -e "s#@ENVFILE@#${MIOT_ENV_FILE}#g" "${tpl}" > "${tmp}" || return 1
-    install -m 0644 "${tmp}" "${MIOT_UNIT_PATH}" || { rm -f "${tmp}"; return 1; }
-    rm -f "${tmp}"
-    systemctl daemon-reload >/dev/null 2>&1 || true
+    [ -x "${node_bin}" ] || return 1
+
+    if fnmusic_miot_process_active; then
+        echo "[fnmusic-miot] 进程已在运行 pid=$(fnmusic_miot_read_pid)" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
+        return 0
+    fi
+    rm -f "${MIOT_PID_FILE}" 2>/dev/null || true
+
+    mkdir -p "$(dirname "${MIOT_PID_FILE}")" 2>/dev/null || true
+    MIOT_ENV_FILE="${MIOT_ENV_FILE}" FNMUSIC_MIOT_DATA_ROOT="${MIOT_DATA_ROOT}" \
+    setsid nohup "${node_bin}" "${MIOT_REPO_DIR}/runtime/start.mjs" \
+        >> "${FNMUSIC_MIOT_LOG}" 2>&1 < /dev/null &
+    pid=$!
+    printf '%s\n' "${pid}" > "${MIOT_PID_FILE}" 2>/dev/null || return 1
+    echo "[fnmusic-miot] 已启动 pid=${pid} node=${node_bin}" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
     return 0
 }
 
-fnmusic_miot_remove_unit() {
-    systemctl disable --now "${MIOT_UNIT_NAME}" >/dev/null 2>&1 || true
-    systemctl stop "${MIOT_UNIT_NAME}" >/dev/null 2>&1 || true
-    rm -f "${MIOT_UNIT_PATH}" 2>/dev/null || true
-    systemctl daemon-reload >/dev/null 2>&1 || true
-    rm -f "${MIOT_SOCKET}" 2>/dev/null || true
+# 优雅停止：SIGTERM → 等待（runtime 会级联关子进程）→ 超时 SIGKILL。
+fnmusic_miot_stop_process() {
+    local pid="$1" count=0
+    [ -n "${pid}" ] || { rm -f "${MIOT_PID_FILE}" "${MIOT_SOCKET}" 2>/dev/null || true; return 0; }
+    if ! fnmusic_miot_pid_alive "${pid}"; then
+        rm -f "${MIOT_PID_FILE}" "${MIOT_SOCKET}" 2>/dev/null || true
+        return 0
+    fi
+    kill -TERM "${pid}" 2>/dev/null || true
+    while fnmusic_miot_pid_alive "${pid}" && [ "${count}" -lt 20 ]; do
+        sleep 0.5
+        count=$((count + 1))
+    done
+    if fnmusic_miot_pid_alive "${pid}"; then
+        echo "[fnmusic-miot] 进程 ${pid} 未响应 SIGTERM，发送 SIGKILL" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
+        kill -KILL "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${MIOT_PID_FILE}" "${MIOT_SOCKET}" 2>/dev/null || true
+    return 0
 }
 
-fnmusic_miot_unit_active() {
-    systemctl is-active --quiet "${MIOT_UNIT_NAME}" 2>/dev/null
+fnmusic_miot_stop_service() {
+    local pid
+    pid="$(fnmusic_miot_read_pid)"
+    fnmusic_miot_stop_process "${pid}"
+}
+
+# 清理「本应用目录」下的陈旧进程（从旧版进程托管迁移过来时，旧进程
+# 可能仍占用端口，而它不在这次新 PID 文件里）。按 /proc cmdline 里的应用
+# 路径精确匹配，只停本应用自己的进程，不依赖也不触碰任何系统级服务管理。
+fnmusic_miot_kill_stale() {
+    local pid cmdline killed=0
+    [ -n "${MIOT_REPO_DIR}" ] || return 0
+    for pid in $(pgrep -f "runtime/start.mjs|miot-service/host/index.mjs|nodeconsole/server.mjs" 2>/dev/null); do
+        [ "${pid}" = "$$" ] && continue
+        cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null)"
+        case "${cmdline}" in
+            *"${MIOT_REPO_DIR}"*)
+                echo "[fnmusic-miot] 清理陈旧进程 pid=${pid}" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
+                kill -TERM "${pid}" 2>/dev/null || true
+                killed=1
+                ;;
+        esac
+    done
+    [ "${killed}" -eq 1 ] && sleep 2
+    return 0
 }
 
 # ------------------------------------------------------------------------------
@@ -333,20 +427,27 @@ fnmusic_miot_port_owner() {
 # 首次安装（.env 尚无端口配置）且被占用的是默认端口时，只告警放行，
 # 让 env_setup 自动挑选空闲端口，避免安装直接失败。
 fnmusic_miot_check_ports_preinstall() {
-    local cp cport pid comm cgroup known=1 fresh=0
+    local cp cport pid comm cmdline self_pid="" fresh=0
     if [ ! -f "${MIOT_ENV_FILE}" ] || ! grep -qE '^[[:space:]]*(export[[:space:]]+)?MIOT_PORT=' "${MIOT_ENV_FILE}"; then
         fresh=1
     fi
+    # 本应用旧实例：PID 文件里的 runtime 进程，或它 fork 的 host/index.mjs /
+    # nodeconsole/server.mjs 子进程。覆盖安装时这些占用者应放行。
+    self_pid="$(fnmusic_miot_read_pid)"
     cp="$(fnmusic_miot_control_port)"
     cport="$(fnmusic_miot_console_port)"
     for port in "${cp}" "${cport}"; do
         for pid in $(fnmusic_miot_port_pids "${port}"); do
-            cgroup="/proc/${pid}/cgroup"
-            if [ ! -r "${cgroup}" ]; then
-                known=0
-                continue
-            fi
-            grep -q "${MIOT_UNIT_NAME}" "${cgroup}" 2>/dev/null && continue
+            cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null)"
+            case "${cmdline}" in
+                *runtime/start.mjs*|*miot-service/host/index.mjs*|*nodeconsole/server.mjs*)
+                    # 仅当确实是本应用目录下的进程才放行（避免别的 mr 应用同名路径误判）。
+                    case "${cmdline}" in
+                        *"${MIOT_REPO_DIR}"*) continue ;;
+                    esac
+                    ;;
+            esac
+            [ -n "${self_pid}" ] && [ "${pid}" = "${self_pid}" ] && continue
             comm="$(cat "/proc/${pid}/comm" 2>/dev/null || echo unknown)"
             if [ "${fresh}" -eq 1 ] && { [ "${port}" = "${MIOT_DEFAULT_PORT}" ] || [ "${port}" = "${MIOT_DEFAULT_CONSOLE_PORT}" ]; }; then
                 echo "[fnmusic-miot] 默认端口 ${port} 已被 ${comm} (pid ${pid}) 占用：安装时自动避开" >> "${FNMUSIC_MIOT_LOG}" 2>&1
@@ -356,7 +457,6 @@ fnmusic_miot_check_ports_preinstall() {
             fnmusic_miot_fail "端口 ${port} 已被 ${comm} (pid ${pid}) 占用：请停用该应用，或在 ${MIOT_ENV_FILE} 中修改 MIOT_PORT / FNMUSIC_MIOT_CONSOLE_PORT 后重新安装。日志：${FNMUSIC_MIOT_DURABLE_LOG}"
         done
     done
-    [ "${known}" -eq 1 ] || echo "[fnmusic-miot] 端口占用者 cgroup 不可读，跳过预检（启动失败时仍会给出诊断）" >> "${FNMUSIC_MIOT_LOG}" 2>&1
     echo "[fnmusic-miot] 端口预检通过 (control=${cp}, console=${cport})" >> "${FNMUSIC_MIOT_LOG}" 2>&1
 }
 
@@ -376,14 +476,18 @@ fnmusic_miot_ports_diagnosis() {
     fi
 }
 
-# 探测单个端口是否已接受连接。有 curl 就做 HTTP 探活，没有就退回裸 TCP 探测。
+# 探测单个端口是否已接受连接。控制台只绑回环，控制层绑 LAN IP（不再用 0.0.0.0），
+# 所以先试回环，再试 FNMUSIC_NAS_IP。有 curl 就做 HTTP 探活，没有就退回裸 TCP。
 _miot_port_ready() {
-    local port="$1"
+    local port="$1" ip
+    ip="$(fnmusic_miot_env_get FNMUSIC_NAS_IP)"
     if command -v curl >/dev/null 2>&1; then
-        curl -fsS -m 2 "http://127.0.0.1:${port}/health" >/dev/null 2>&1
-        return $?
+        curl -fsS -m 2 "http://127.0.0.1:${port}/health" >/dev/null 2>&1 && return 0
+        [ -n "${ip}" ] && curl -fsS -m 2 "http://${ip}:${port}/health" >/dev/null 2>&1 && return 0
+        return 1
     fi
-    (exec 3<>"/dev/tcp/127.0.0.1/${port}") >/dev/null 2>&1
+    (exec 3<>"/dev/tcp/127.0.0.1/${port}") >/dev/null 2>&1 && return 0
+    [ -n "${ip}" ] && (exec 3<>"/dev/tcp/${ip}/${port}") >/dev/null 2>&1
 }
 
 # 等控制层与控制台都可用；端口按 .env 实际配置，最多 ${1:-20} 秒。
@@ -524,14 +628,20 @@ fnmusic_miot_env_setup() {
     _miot_env_set FNMUSIC_MIOT_APPDIR "${MIOT_APPDIR}"
     _miot_env_set FNMUSIC_MIOT_NODE_BIN "${node_bin}"
     _miot_env_set FNMUSIC_MIOT_DATA_ROOT "${MIOT_DATA_ROOT}"
-    _miot_env_set MIOT_HOST "0.0.0.0"
+    # 面板改端口后由 ports.mjs 调用 cmd/main 做在线重启（run-as=package，PID 托管）。
+    _miot_env_set FNMUSIC_MIOT_CMD_MAIN "${SELF_DIR}/main"
+    # 只绑具体地址，不监听 0.0.0.0：控制层绑 NAS 的 LAN IP（音箱回访必需），
+    # 控制台网关只绑回环（由 fnOS 网关 socket 转发），二者都不对全网开放。
+    _miot_env_set MIOT_HOST "${ip:-127.0.0.1}"
     _miot_env_set MIOT_PORT "${ctrl_port}"
     _miot_env_set MIOT_PUBLIC_PORT "${ctrl_port}"
     _miot_env_set MIOT_DATA_DIR "${MIOT_DATA_ROOT}/miot"
     _miot_env_set MIOT_ENV_FILE "${env_file}"
     _miot_env_set MIOT_TOKEN_FILE "${MIOT_DATA_ROOT}/miot/token"
-    _miot_env_set MIOT_UPSTREAM_HOST "127.0.0.1"
+    # 控制台与控制层同机但不绑回环，代理必须走控制层实际监听的 LAN IP。
+    _miot_env_set MIOT_UPSTREAM_HOST "${ip:-127.0.0.1}"
     _miot_env_set MIOT_UPSTREAM_PORT "${ctrl_port}"
+    _miot_env_set FNMUSIC_MIOT_CONSOLE_HOST "127.0.0.1"
     _miot_env_set FNMUSIC_MIOT_CONSOLE_PORT "${console_port}"
     _miot_env_set FNMUSIC_MIOT_SOCKET "${MIOT_SOCKET}"
     _miot_env_set FNMUSIC_DB_PATH "/usr/local/apps/@appdata/trim.music/db/music.db"

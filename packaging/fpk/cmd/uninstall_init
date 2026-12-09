@@ -1,5 +1,6 @@
 #!/bin/bash
-# 卸载前：按向导选择保留/删除数据，停用并移除 systemd 单元与网关 socket。
+# 卸载前：按向导选择保留/删除数据，停掉常驻进程并清理网关 socket。
+# run-as=package：不触碰任何系统级服务配置。
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,8 +25,9 @@ else
     fi
 fi
 
-# 先摘单元再删文件：应用中心随后会删掉整个应用目录。
-fnmusic_miot_remove_unit
+# 先停进程再删文件：应用中心随后会删掉整个应用目录。
+fnmusic_miot_stop_service
+fnmusic_miot_kill_stale
 
 # 容器版升级上来的，可能还残留容器与镜像。
 if command -v docker >/dev/null 2>&1; then

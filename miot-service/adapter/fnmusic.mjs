@@ -117,6 +117,21 @@ class FnMusicError extends Error {
   constructor(message, code, status) { super(message); this.code = code; this.status = status; }
 }
 
+// 飞牛网关未带会话时会对任意 /music/api/v1/* 兜底返回 200 + 登录页 HTML。
+// 只看 fetch 有没有抛错会把这种响应当成「基址可连通」，网关自动发现便永远
+// 不触发（表现为「最近一次自动发现: 未触发」+ 卡在错误地址上）。必须校验
+// content-type 含 json 且响应能解析出带 code 字段的对象，才算探测成功。
+async function isGatewayJson(r) {
+  const ct = String(r?.headers?.get?.('content-type') || '');
+  if (!/json/i.test(ct)) return false;
+  try {
+    const payload = await r.json();
+    return !!payload && typeof payload === 'object' && 'code' in payload;
+  } catch {
+    return false;
+  }
+}
+
 // tokenProvider(force) -> Promise<string|null>. On fnOS installs where the
 // account is OAuth-created, /user/password-login is unusable (code 120001);
 // the host supplies a live `music-token` session read from music.db instead.
@@ -216,6 +231,11 @@ export function createFnMusicClient({
           () => gwFetch(loopback + API_BASE + '/initialization/state'),
           { attempts: 2 },
         );
+        // 登录页 HTML 也是 200，不能据此把基址迁到回环；否则真正带会话的
+        // 网关地址被换掉，后面全部落在兜底页上。
+        if (!(await isGatewayJson(probe))) {
+          throw new Error(`loopback probe non-JSON (HTTP ${probe.status}, content-type=${probe.headers.get('content-type') || '(none)'})`);
+        }
         // 若回环探测本身就撞上强制 HTTPS 的 301，采纳最终 origin，
         // 不要再把基址写回 http 让后续请求重复跳转。
         const settled = probe.gatewayBase || loopback;
@@ -229,6 +249,11 @@ export function createFnMusicClient({
       const r = await fetchRetry(
         () => gwFetch(urlBase + API_BASE + '/initialization/state'),
       );
+      // 200 + 登录页 HTML 不算可连通，必须落到 catch 里触发网关发现。
+      // 网关发现 probeBase 用同一套 content-type + JSON code 校验，保证一致。
+      if (!(await isGatewayJson(r))) {
+        throw new Error(`base probe non-JSON (HTTP ${r.status}, content-type=${r.headers.get('content-type') || '(none)'})`);
+      }
       // gatewayFetch 已吸收网关 301 并通过 onUpgrade 固化 urlBase；这里保留
       // 兜底，兼容其它来源的最终地址变化。
       let origin = r.gatewayBase;
@@ -297,7 +322,11 @@ export function createFnMusicClient({
       if (mode) headers.authx = signAuthx('POST', path, null, Buffer.from(body));
       const r = await fetchRetry(() => gwFetch(urlBase + API_BASE + path, { method: 'POST', headers, body, redirect: 'manual' }), { attempts: 2 });
       let payload;
-      try { payload = await r.json(); } catch { lastError = `HTTP ${r.status}`; continue; }
+      let rawText = '';
+      try { rawText = await r.text(); payload = JSON.parse(rawText); } catch {
+        lastError = `HTTP ${r.status} content-type=${r.headers.get('content-type') || '(none)'} body=${rawText.slice(0, 80).replace(/\s+/g, ' ')}`;
+        continue;
+      }
       if (payload?.code === 0) {
         const t = pickToken(payload.data) || pickToken(payload);
         if (t) { token = t; useAuthx = mode; return token; }
@@ -330,8 +359,14 @@ export function createFnMusicClient({
       return apiCall(method, path, query, jsonBody, true);
     }
     let payload;
-    try { payload = await r.json(); } catch {
-      throw new FnMusicError(`non-JSON response: HTTP ${r.status}`, undefined, r.status);
+    let rawText = '';
+    try { rawText = await r.text(); payload = JSON.parse(rawText); } catch {
+      // 网关未带会话时会对所有 /music/api/v1/* 兜底返回 200 + 登录页 HTML，
+      // 只报 HTTP 200 用户完全无法判断「请求打到了网页」。补上 content-type
+      // 与响应前 80 字节，让日志能直接看出是登录页而非 JSON 接口。
+      throw new FnMusicError(
+        `non-JSON response: HTTP ${r.status} content-type=${r.headers.get('content-type') || '(none)'} body=${rawText.slice(0, 80).replace(/\s+/g, ' ')}`,
+        undefined, r.status);
     }
     if (payload?.code === 120001 && !retried) {
       await login(true);

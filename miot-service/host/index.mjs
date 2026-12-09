@@ -26,7 +26,7 @@ import { createCompatHandler } from '../adapter/compat.mjs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const execFileAsync = promisify(execFile);
 
-// 正式部署由 systemd 注入 MIOT_ENV_FILE，指向 appdata 下的持久 .env；
+// 正式部署由 cmd/main 注入 MIOT_ENV_FILE，指向 appdata 下的持久 .env；
 // 手工运行时回退到仓库目录，方便本地开发。
 function loadEnvFile(file) {
   if (!file || !fs.existsSync(file)) return;
@@ -74,16 +74,21 @@ const nasIp = process.env.FNMUSIC_NAS_IP || '';
 const listenPort = Number(process.env.MIOT_PORT || 8775);
 const publicPort = Number(process.env.MIOT_PUBLIC_PORT || listenPort);
 const defaultServerHost = nasIp ? `http://${nasIp}:${publicPort}` : '';
+// 只监听具体地址，绝不对 0.0.0.0 开放。老版本 .env 里可能残留 0.0.0.0，
+// 这里兜底换成 NAS 的 LAN IP；没有 LAN IP 时退到回环，绝不回退到全网卡监听。
+const requestedHost = (process.env.MIOT_HOST || '').trim();
+const listenHost = requestedHost && !/^(0\.0\.0\.0|::)$/.test(requestedHost)
+  ? requestedHost : (nasIp || '127.0.0.1');
 
 const cfg = {
-  host: process.env.MIOT_HOST || '0.0.0.0',
+  host: listenHost,
   port: listenPort,
   publicPort,
   dataDir,
   staticDir: path.resolve(process.env.MIOT_STATIC_DIR || path.join(ROOT, 'static')),
   distFile: path.resolve(process.env.MIOT_DIST || path.join(ROOT, 'bundle/main.js')),
   token: loadOrCreateToken(),
-  // The control port is published on 0.0.0.0 for the speaker; auth must be ON.
+  // 控制层对 NAS 所在 LAN 开放（音箱回访必需），因此鉴权必须保持开启。
   requireAuth: !/^(0|false|no|off)$/i.test(process.env.MIOT_REQUIRE_AUTH || 'true'),
   serverHost: (process.env.MIOT_SERVER_HOST || defaultServerHost).replace(/\/$/, ''),
   forceServerHost: /^(1|true|yes|on)$/i.test(process.env.MIOT_SERVER_HOST_FORCE || ''),

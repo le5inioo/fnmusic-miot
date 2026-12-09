@@ -3,7 +3,7 @@
 // 面板「设置 → 服务端口」用这四个宿主级路由（不走插件 QuickJS）：
 //   GET  /ports/config      当前端口、引导 pending 状态、能力标志
 //   GET  /ports/suggest     探测并返回两个可用的随机端口（只填表，不落盘）
-//   POST /ports/apply       校验 → 写 .env → 清引导 → 延迟重启 systemd 单元
+//   POST /ports/apply       校验 → 写 .env → 清引导 → 延迟重启常驻进程（cmd/main）
 //   POST /ports/setup-done  只清引导（用户选择「保持默认」）
 //
 // 端口以 .env 为唯一数据源（见 packaging/fpk/cmd/_common）。改端口必须重启
@@ -99,41 +99,40 @@ function nextServerHost(envFile, controlPort) {
 }
 
 /**
- * 延迟重启整个 systemd 单元。当前进程就在该单元里，直接同步 restart 会把
- * 自己连同 HTTP 响应一起干掉，所以先返回响应、再交给一个独立进程组执行。
- * 优先用 systemd-run 建独立 transient unit（脱离本单元 cgroup，不会被
- * KillMode=mixed 的 stop 连带杀掉），不支持时退回 detached shell。
+ * 延迟重启常驻进程（run-as=package，PID 文件托管，不依赖 systemd）。
+ * 当前进程就是 runtime/start.mjs 的子进程，同步 stop 会把自己连同 HTTP 响应
+ * 一起干掉，所以先返回响应、再交给 detached shell 延迟执行 cmd/main stop+start。
+ * cmd/main 路径来源优先级：FNMUSIC_MIOT_CMD_MAIN（安装时写进 .env）→ 由
+ * FNMUSIC_MIOT_APPDIR 推导 → 由仓库位置推导。三者都拿不到时记为 failed。
  */
+function resolveCmdMain() {
+  const explicit = process.env.FNMUSIC_MIOT_CMD_MAIN;
+  if (explicit && path.isAbsolute(explicit) && fs.existsSync(explicit)) return explicit;
+  const appdir = process.env.FNMUSIC_MIOT_APPDIR;
+  if (appdir) {
+    const candidate = path.join(appdir, 'cmd', 'main');
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  // 仓库位于 <appdir>/repo/miot-service，cmd/main 在其上级的 cmd/ 下。
+  const candidate = path.resolve(REPO_ROOT, '..', 'cmd', 'main');
+  if (fs.existsSync(candidate)) return candidate;
+  return '';
+}
+
 function scheduleRestart(log) {
-  const unit = process.env.FNMUSIC_MIOT_UNIT || 'fnmusic-miot.service';
-  const script = `sleep 2; systemctl restart ${unit}`;
+  const main = resolveCmdMain();
+  if (!main) {
+    log.error('[ports] 找不到 cmd/main，无法在线重启服务，请 SSH 后手工重启应用');
+    return 'failed';
+  }
+  const script = `sleep 2; "${main}" stop >/dev/null 2>&1; sleep 1; "${main}" start >/dev/null 2>&1`;
   try {
-    const child = spawn(
-      'systemd-run',
-      ['--no-block', '--collect', '--unit=fnmusic-miot-port-apply', '/bin/sh', '-c', script],
-      { detached: true, stdio: 'ignore' },
-    );
-    child.once('error', (err) => {
-      log.warn(`[ports] systemd-run 不可用，改用 detached shell：${err.message}`);
-      try {
-        const fallback = spawn('/bin/sh', ['-c', script], { detached: true, stdio: 'ignore' });
-        fallback.unref();
-      } catch (e) {
-        log.error(`[ports] 无法触发重启：${e.message}`);
-      }
-    });
+    const child = spawn('/bin/sh', ['-c', script], { detached: true, stdio: 'ignore' });
     child.unref();
-    return 'systemd-run';
+    return 'detached-shell';
   } catch (err) {
-    log.warn(`[ports] systemd-run 启动失败：${err.message}`);
-    try {
-      const fallback = spawn('/bin/sh', ['-c', script], { detached: true, stdio: 'ignore' });
-      fallback.unref();
-      return 'detached-shell';
-    } catch (e) {
-      log.error(`[ports] 无法触发重启：${e.message}`);
-      return 'failed';
-    }
+    log.error(`[ports] 无法触发重启：${err.message}`);
+    return 'failed';
   }
 }
 
@@ -144,7 +143,8 @@ export function createPorts({ cfg, log }) {
         ? path.join(path.dirname(process.env.FNMUSIC_MIOT_DATA_ROOT), '.env')
         : path.join(REPO_ROOT, '.env'));
   const stateFile = path.join(dataRoot, 'port_setup_state.json');
-  const systemdAvailable = fs.existsSync('/run/systemd/system');
+  // 在线重启能力 = 能找到 cmd/main（run-as=package 的 PID 托管），与 systemd 无关。
+  const restartAvailable = !!resolveCmdMain();
 
   function readState() {
     try {
@@ -189,7 +189,7 @@ export function createPorts({ cfg, log }) {
       reason: typeof state.reason === 'string' ? state.reason : '',
       from_version: typeof state.from_version === 'string' ? state.from_version : '',
       version: repoVersion(),
-      restart_supported: systemdAvailable,
+      restart_supported: restartAvailable,
       env_file: envFile,
     };
   }
@@ -227,8 +227,8 @@ export function createPorts({ cfg, log }) {
 
     const changed = wantedControl !== cur.control || wantedConsole !== cur.console;
     if (changed) {
-      if (!systemdAvailable) {
-        throw new Error('当前部署形态不支持在线重启服务，请 SSH 修改 .env 后手工重启');
+      if (!restartAvailable) {
+        throw new Error('找不到应用生命周期脚本 cmd/main，无法在线重启服务，请 SSH 修改 .env 后手工重启');
       }
       // 留一份可回退的 .env 快照，防止改错端口后失联。
       try {

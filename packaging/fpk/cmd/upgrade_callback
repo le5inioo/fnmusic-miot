@@ -1,5 +1,6 @@
 #!/bin/bash
-# 升级后：先停旧单元（可能是容器版残留），刷新 .env、重写单元、再启动探活。
+# 升级后：先停旧进程，刷新 .env、拉起新进程并探活。
+# run-as=package：全程以应用包用户执行，不触碰任何系统级服务配置。
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -7,8 +8,9 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 [ -n "${MIOT_REPO_DIR}" ] || fnmusic_miot_fail "应用文件缺失（nodeconsole/server.mjs 不存在）"
 
-# 1.0.0 容器版可能还留着容器与旧 compose 进程，先清掉，避免抢 8775/8776。
-systemctl stop "${MIOT_UNIT_NAME}" >/dev/null 2>&1 || true
+# 先停旧进程（PID 文件 + 按路径清理迁移残留），避免抢 8775/8776。
+fnmusic_miot_stop_service
+fnmusic_miot_kill_stale
 if command -v docker >/dev/null 2>&1; then
     docker rm -f fnmusic-miot >/dev/null 2>&1 || true
 fi
@@ -19,29 +21,21 @@ fnmusic_miot_env_setup
 NODE_BIN="$(fnmusic_miot_find_node)"
 [ -n "${NODE_BIN}" ] || fnmusic_miot_fail "未检测到 Node.js 运行时：请在应用中心安装 nodejs_v22（需 v20 及以上）后重试"
 
-mkdir -p "${MIOT_DATA_ROOT}/miot" "${MIOT_LOG_DIR}" 2>/dev/null || true
-chmod 0755 "${MIOT_REPO_DIR}" 2>/dev/null || true
+fnmusic_miot_prepare_runtime_user
 
 # upgrade_init 已搬过一次；这里再兜一次（防 appcenter 跳过 init 直接走 callback）。
 fnmusic_miot_migrate_legacy_data
 
-if ! fnmusic_miot_write_unit "${NODE_BIN}"; then
-    fnmusic_miot_fail "写入 systemd 单元失败（${MIOT_UNIT_PATH}）"
-fi
-systemctl enable "${MIOT_UNIT_NAME}" >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
-
-if ! fnmusic_miot_run_logged systemctl restart "${MIOT_UNIT_NAME}"; then
-    journalctl -u "${MIOT_UNIT_NAME}" -n 15 --no-pager >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
-    fnmusic_miot_fail_from_log "升级失败"
+if ! fnmusic_miot_start_process "${NODE_BIN}"; then
+    fnmusic_miot_fail_from_log "升级失败（无法拉起 runtime/start.mjs）"
 fi
 
 if ! fnmusic_miot_wait_ready 30; then
-    journalctl -u "${MIOT_UNIT_NAME}" -n 20 --no-pager >> "${FNMUSIC_MIOT_LOG}" 2>&1 || true
     echo "[fnmusic-miot] $(fnmusic_miot_ports_diagnosis)" >> "${FNMUSIC_MIOT_DURABLE_LOG}" 2>&1 || true
     fnmusic_miot_fail_from_log "升级失败：控制层($(fnmusic_miot_control_port)) / 控制台($(fnmusic_miot_console_port)) 未在 30 秒内就绪；$(fnmusic_miot_ports_diagnosis)"
 fi
 
-echo "[fnmusic-miot] 升级完成 node=${NODE_BIN}" >> "${FNMUSIC_MIOT_LOG}"
+echo "[fnmusic-miot] 升级完成 node=${NODE_BIN} pid=$(fnmusic_miot_read_pid)" >> "${FNMUSIC_MIOT_LOG}"
 
 # 老版本升级引导：从「尚无端口设置入口」的版本升级时，写入待设置标记，
 # 让面板首次打开直接跳到「设置 → 服务端口」。MIOT_DATA_ROOT/VERSION 此时仍是旧版本。
