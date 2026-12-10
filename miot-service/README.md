@@ -111,6 +111,19 @@ conf 解析端口、LISTEN 端口数与最近一次自动发现结果；配置�
 `/data/miot/fnmusic-token`；遇到 401 / `120001` 会带 `--force` 重新挑选，令牌过期后自愈。
 `proxy/playlist_import.py` 也复用同一缓存文件，歌单导入不受影响。
 
+**package 模式（2.3.21+）的一次性曲库授权**：应用以 `fnmusic-miot` 包用户运行，
+而 `music.db` 所在的 `trim.music` appdata 父目录是 `0770 root:root`，包用户默认无法进入。
+安装本身不再因检测不到目录而失败，但若曲库为空 / 令牌解析失败，说明该用户还没授权。
+在 NAS SSH 里以 root 执行一次（重启应用后生效；升级不会丢失）：
+
+```bash
+sudo setfacl -m u:fnmusic-miot:--x /usr/local/apps/@appdata/trim.music
+sudo setfacl -m u:fnmusic-miot:r-x /usr/local/apps/@appdata/trim.music/db
+```
+
+两条命令只授予「进入父目录 + 只读数据库」的最小权限，不改动飞牛音乐本身。
+`music.db` 若不在默认路径，用 `find /usr/local/apps/@appdata -name music.db` 定位后替换路径。
+
 ## 端点
 
 | 路径 | 说明 |

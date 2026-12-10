@@ -10,6 +10,7 @@ import SlSwitch from '../../ui/SlSwitch.vue';
 import SlDisclosure from '../../ui/SlDisclosure.vue';
 import DLNAReceiverSettings from './DLNAReceiverSettings.vue';
 import PortSettings from './PortSettings.vue';
+import FnMusicAuthSettings from './FnMusicAuthSettings.vue';
 import { postEnvelope } from '../../api';
 import { navigation } from '../../runtime';
 import { deviceId, deviceName, deviceModelSuffix, confirmAction, deleteGroup, loadAccountsAndDevices, loadGroups, messageOf, saveConfig, saveGroup, state, toggleManaged, notify } from '../../store';
@@ -254,7 +255,9 @@ async function toggleMusicApi(hardware: string, enabled: boolean): Promise<void>
 <template>
   <PortSettings />
 
-  <SectionCard title="添加账号" icon="person_add">
+  <FnMusicAuthSettings />
+
+  <SectionCard title="添加小米账号" icon="person_add">
     <nav class="auth-method-nav" aria-label="登录方式">
       <button type="button" class="auth-method-card" :class="{ active: authTab === 'qrcode' }" :aria-current="authTab === 'qrcode' ? 'true' : undefined" @click="authTab = 'qrcode'"><span class="auth-method-icon"><SlIcon name="qr_code_2" :size="20" /></span><span class="auth-method-copy"><strong><span class="auth-name-full">扫码登录</span><span class="auth-name-short">扫码</span></strong><small>米家 App 扫码</small></span></button>
       <button type="button" class="auth-method-card" :class="{ active: authTab === 'password' }" :aria-current="authTab === 'password' ? 'true' : undefined" @click="authTab = 'password'"><span class="auth-method-icon"><SlIcon name="user_lock" :size="20" /></span><span class="auth-method-copy"><strong><span class="auth-name-full">账号密码</span><span class="auth-name-short">密码</span></strong><small>输入账号密码</small></span></button>
@@ -267,7 +270,7 @@ async function toggleMusicApi(hardware: string, enabled: boolean): Promise<void>
     </div>
   </SectionCard>
 
-  <SectionCard class="account-list-card" title="已登录账号" icon="group">
+  <SectionCard class="account-list-card" title="已登录小米账号" icon="group">
     <div class="form-body"><div v-if="!accountStatuses.length" class="empty-state">暂无账号，请先添加</div><div v-for="account in accountStatuses" :key="account.id" class="list-item"><div class="list-item-copy"><strong class="list-item-title">{{ accountTitle(account) }}</strong></div><span class="chip" :class="account.logged_in && account.is_valid !== false ? 'chip-success' : 'chip-warning'">{{ account.logged_in && account.is_valid !== false ? '正常' : '待处理' }}</span><SlButton variant="icon" icon="refresh" title="重新登录" @click="relogin(account.id)" /><SlButton variant="icon" icon="delete" title="删除账号" @click="removeAccount(account.id)" /></div></div>
   </SectionCard>
 

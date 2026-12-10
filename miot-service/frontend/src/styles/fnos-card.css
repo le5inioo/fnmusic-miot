@@ -801,7 +801,7 @@
   .settings-content .conversation-inline-field .poll-interval-control .sl-input { padding-right: 24px; }
   .settings-content .conversation-inline-field .poll-interval-unit { right: 8px; font-size: 12px; }
 }
-/* 对话监听标题后的两个状态小圆点：绿=正常，蓝=轮询回落中，黄=无受管理设备；悬浮 title 保留完整文字含义。 */
+/* 标题后的状态小圆点（对话监听 / 飞牛音乐授权）：绿=正常或已连接，蓝=轮询回落中，黄=无受管理设备，红=未授权；悬浮 title 保留完整文字含义。 */
 .settings-content .conversation-status-dots {
   display: inline-flex;
   align-items: center;
@@ -822,6 +822,9 @@
 /* 轮询回落中：蓝色信息点（原 is-warn 棕色），随明暗主题自动切换 */
 .settings-content .conversation-status-dots .status-dot.is-info {
   background: var(--md-info);
+}
+.settings-content .conversation-status-dots .status-dot.is-error {
+  background: var(--md-error);
 }
 /* 状态卡在 form-body 内，顶部分割线两端与上下行内容左右对齐、不接卡片边框；
    本区块现位于卡片末尾（Webhook 回调已移到「轮询间隔」之前），原底部收口线随之移除，

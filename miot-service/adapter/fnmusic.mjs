@@ -6,6 +6,8 @@
 // to read music.db directly.
 
 import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import { gatewayFetch } from '../host/gateway-fetch.mjs';
 
@@ -141,6 +143,9 @@ export function createFnMusicClient({
   // 宿主注入的通用网关发现：仅当现有基址探测失败时调用，能通的用户零开销。
   // 见 host/gateway.mjs（不依赖任何端口白名单，适用于任意自定义网关端口）。
   discoverGateway = null, onGatewayResolved = null,
+  // 令牌缓存文件路径。设置页「飞牛音乐授权」用账密换到 token 后写入这里，
+  // 之后 resolveFnToken（fnmusic_token.py）会优先命中缓存，不再依赖 music.db。
+  tokenCache = null,
 }) {
   let urlBase = String(baseUrl || 'http://127.0.0.1:5666').replace(/\/$/, '');
   let token = null;
@@ -314,8 +319,26 @@ export function createFnMusicClient({
         }
       }
     }
+    try {
+      return await passwordLogin(username, password);
+    } catch (err) {
+      // 曾通过设置页授权过（存在令牌缓存）却走到这里，说明缓存令牌已失效且
+      // 读 DB 也不可用（无 ACL 的 OAuth 环境）。密码不落盘，无法自动重登，
+      // 给出明确引导，而不是让面板显示底层的 code=100001 之类错误。
+      if (tokenCache && fs.existsSync(tokenCache)) {
+        throw new FnMusicError('飞牛音乐令牌已失效，请在「设置 → 设备 → 飞牛音乐授权」重新连接');
+      }
+      throw err;
+    }
+  }
+
+  // 账密直登（绕过 tokenProvider / music.db）。login() 的 fallback 与设置页
+  // 「飞牛音乐授权」共用：成功时设置内部 token 与 useAuthx 并返回 token，
+  // 失败抛 FnMusicError。授权入口传入用户当次填写的账密，密码不落盘。
+  async function passwordLogin(user, pass) {
+    await normalizeBaseUrl();
     const path = '/user/password-login';
-    const body = JSON.stringify({ username, password: sha256Hex(password), deviceId });
+    const body = JSON.stringify({ username: user, password: sha256Hex(pass), deviceId });
     let lastError = '';
     for (const mode of [useAuthx, !useAuthx]) {
       const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
@@ -336,6 +359,126 @@ export function createFnMusicClient({
       }
     }
     throw new FnMusicError(`login failed: ${lastError}`);
+  }
+
+  // 用单个 token 做一次轻量探活（GET /user/me），与 fnmusic_token.py 的 probe 同构：
+  // 判定令牌是否真的被服务接受。不触发 login()，避免走 tokenProvider 读 DB。
+  async function probeToken(t) {
+    if (!t) return false;
+    const p = '/user/me';
+    const headers = { Accept: 'application/json', 'X-Music-API': 'v1', Cookie: `music-token=${t}` };
+    if (useAuthx) headers.authx = signAuthx('GET', p, {}, Buffer.alloc(0));
+    try {
+      const r = await fetchRetry(
+        () => gwFetch(urlBase + API_BASE + p, { headers, redirect: 'manual' }),
+        { attempts: 1 },
+      );
+      const payload = JSON.parse(await r.text());
+      return payload?.code === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  // 与 fnmusic_token.py 的 write_cache 同构：纯文本 token、0600、原子替换。
+  // 写入后 resolveFnToken 会优先命中缓存，不再依赖 music.db。
+  function writeTokenCache(t) {
+    if (!tokenCache) return;
+    try {
+      fs.mkdirSync(path.dirname(tokenCache), { recursive: true });
+      const tmp = `${tokenCache}.tmp`;
+      fs.writeFileSync(tmp, t, { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(tmp, tokenCache);
+      log.info?.('[fnmusic] 授权令牌已写入缓存');
+    } catch (err) {
+      log.warn?.(`[fnmusic] 授权令牌写缓存失败：${err.message}`);
+    }
+  }
+
+  // 用户名与令牌一起落缓存（sidecar），供设置页在不同设备回显；密码永不落盘。
+  const userCache = tokenCache ? `${tokenCache}.user` : null;
+  function writeUserCache(user) {
+    if (!userCache) return;
+    try {
+      fs.mkdirSync(path.dirname(userCache), { recursive: true });
+      const tmp = `${userCache}.tmp`;
+      fs.writeFileSync(tmp, String(user), { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(tmp, userCache);
+    } catch (err) {
+      log.warn?.(`[fnmusic] 用户名写缓存失败：${err.message}`);
+    }
+  }
+  function readUserCache() {
+    if (!userCache) return '';
+    try { return fs.existsSync(userCache) ? String(fs.readFileSync(userCache, 'utf8')).trim() : ''; } catch { return ''; }
+  }
+
+  // 设置页「飞牛音乐授权」入口：显式账密登录 + 令牌探活 + 写缓存。
+  // 密码只在内存中使用一次，不写入 .env / 缓存 / storage 任何位置。
+  async function linkAccount({ baseUrl: inputBase, username: user, password: pass } = {}) {
+    user = String(user || '').trim();
+    pass = String(pass || '');
+    if (!user || !pass) throw new FnMusicError('请填写飞牛音乐的用户名和密码');
+    if (inputBase) {
+      let next = String(inputBase).trim().replace(/\/+$/, '');
+      if (!/^https?:\/\//i.test(next)) next = `http://${next}`;
+      let parsed;
+      try { parsed = new URL(next); } catch { throw new FnMusicError('网关地址格式无效，请填写如 http://192.168.2.7:6688'); }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new FnMusicError('网关地址只支持 http / https');
+      }
+      urlBase = `${parsed.protocol}//${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`.replace(/\/+$/, '');
+      normalized = false; // 让新地址重新做一次连通探测/回环迁移
+      lastNormAttempt = 0;
+    }
+    await passwordLogin(user, pass);
+    // 令牌必须真的能读接口才算授权成功；OAuth 账号若没设过密码会在这里暴露。
+    if (!(await probeToken(token))) {
+      token = null;
+      throw new FnMusicError('授权失败：令牌未通过校验。飞牛 OAuth 账号请先在飞牛音乐网页版为该账号设置密码后重试');
+    }
+    writeTokenCache(token);
+    writeUserCache(user);
+    return { baseUrl: urlBase, tokenPrefix: String(token).slice(0, 8) };
+  }
+
+  // 供设置页展示：是否已缓存令牌、令牌当前是否有效、实际生效的网关地址。
+  async function authStatus() {
+    let cached = '';
+    try { if (tokenCache && fs.existsSync(tokenCache)) cached = String(fs.readFileSync(tokenCache, 'utf8')).trim(); } catch { /* 缓存不可读视为未连接 */ }
+    const candidate = token || cached;
+    let tokenValid = false;
+    if (candidate) {
+      try { tokenValid = await probeToken(candidate); } catch { /* 探测失败即无效 */ }
+    }
+    return {
+      linked: !!candidate,
+      tokenValid,
+      baseUrl: urlBase,
+      username: readUserCache(),
+      source: token ? 'runtime' : (cached ? 'cache' : 'none'),
+    };
+  }
+
+  // 取消设置页保存的授权：删掉令牌缓存，并清掉当前连接的令牌，使下次请求
+  // 回退到旧路径（tokenProvider 读 DB / 账密登录），不再复用本次授权。
+  function unlinkAccount() {
+    let removed = false;
+    if (tokenCache) {
+      try {
+        if (fs.existsSync(tokenCache)) {
+          fs.unlinkSync(tokenCache);
+          removed = true;
+        }
+      } catch (err) {
+        throw new FnMusicError(`删除授权令牌缓存失败：${err.message}`);
+      }
+    }
+    token = null;
+    if (userCache) {
+      try { if (fs.existsSync(userCache)) fs.unlinkSync(userCache); } catch { /* 用户名缓存删除失败不影响断开 */ }
+    }
+    return { removed };
   }
 
   function apiHeaders(method, path, query, body, includeVersion = true) {
@@ -440,6 +583,9 @@ export function createFnMusicClient({
     detectExt,
     get extAvailable() { return extAvailable; },
     login,
+    linkAccount,
+    unlinkAccount,
+    authStatus,
     apiCall,
     openStream,
     signAuthx,

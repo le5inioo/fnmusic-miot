@@ -188,6 +188,8 @@ const fn = createFnMusicClient({
   log,
   discoverGateway: gateway.discover,
   onGatewayResolved: gateway.persist,
+  // 令牌缓存路径：设置页账密授权成功后写入，resolveFnToken 随后优先命中。
+  tokenCache: cfg.tokenCache,
 });
 const music = createMusicAdapter({ fn, storage, log, cfg });
 installSongloft({ cfg, storage, music, log });
@@ -212,7 +214,7 @@ await globalThis.onInit();
 const diagnostics = createDiagnostics({ cfg, storage, log, gateway });
 await diagnostics.initFromConfig();
 const ports = createPorts({ cfg, log });
-const server = await startServer({ cfg, streamHandler, coverHandler, lyricHandler, compat, log, diagnostics, ports });
+const server = await startServer({ cfg, streamHandler, coverHandler, lyricHandler, compat, log, diagnostics, ports, fn });
 
 let shuttingDown = false;
 async function shutdown(signal) {

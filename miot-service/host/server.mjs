@@ -192,7 +192,7 @@ function mergePlayParams(searchParams, opts) {
 // 推流访问日志（[ACCESS]）跟随全局调试开关（diagnostics 状态），不再固定开启；
 // 见 host/diagnostics.mjs 与工具箱「调试与诊断」。
 
-export async function startServer({ cfg, streamHandler, coverHandler, lyricHandler, compat, log, diagnostics, ports }) {
+export async function startServer({ cfg, streamHandler, coverHandler, lyricHandler, compat, log, diagnostics, ports, fn }) {
   const accessLogEnabled = () => (diagnostics ? diagnostics.accessLogEnabled() : true);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -352,6 +352,41 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
           sendJson(405, { error: 'method not allowed' });
         } catch (err) {
           sendJson(400, { error: String(err?.message || err) });
+        }
+        return;
+      }
+
+      // 2f) 飞牛音乐授权（宿主级，Node 直接处理，复用 fn client 的账密登录）：
+      //     GET  /fnmusic/auth/status  是否已缓存令牌、令牌是否有效、网关地址
+      //     POST /fnmusic/auth/link     { baseUrl?, username, password } 账密换取令牌并落缓存
+      //     POST /fnmusic/auth/unlink   删除缓存令牌并断开当前连接
+      //     密码只走内存、不落盘；与读 DB 的旧路径并存，互不破坏。
+      if (fn && pathname.startsWith('/fnmusic/auth/')) {
+        if (!authorized(req, url, cfg)) { res.writeHead(401); res.end('unauthorized'); return; }
+        const sendJson = (code, payload) => {
+          res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify(payload));
+        };
+        try {
+          if (pathname === '/fnmusic/auth/status' && req.method === 'GET') {
+            sendJson(200, await fn.authStatus());
+            return;
+          }
+          if (pathname === '/fnmusic/auth/link' && req.method === 'POST') {
+            const raw = await collectBody(req);
+            const body = raw ? JSON.parse(raw) : {};
+            const result = await fn.linkAccount(body);
+            sendJson(200, { success: true, ...result });
+            return;
+          }
+          if (pathname === '/fnmusic/auth/unlink' && req.method === 'POST') {
+            const result = fn.unlinkAccount();
+            sendJson(200, { success: true, ...result });
+            return;
+          }
+          sendJson(405, { error: 'method not allowed' });
+        } catch (err) {
+          sendJson(400, { success: false, error: String(err?.message || err) });
         }
         return;
       }
