@@ -8,8 +8,6 @@ import './crypto.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { installHostFetch } from './fetch.mjs';
 import { createStorage } from './storage.mjs';
@@ -24,7 +22,6 @@ import { createStreamHandler, createCoverHandler, createLyricHandler } from '../
 import { createCompatHandler } from '../adapter/compat.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const execFileAsync = promisify(execFile);
 
 // 正式部署由 cmd/main 注入 MIOT_ENV_FILE，指向 appdata 下的持久 .env；
 // 手工运行时回退到仓库目录，方便本地开发。
@@ -102,10 +99,7 @@ const cfg = {
     || `http://127.0.0.1:${process.env.FNMUSIC_GATEWAY_PORT || '6688'}`,
   fnUsername: process.env.FNMUSIC_USERNAME || '',
   fnPassword: process.env.FNMUSIC_PASSWORD || '',
-  // Read-only bind mount of trim.music/db (see docker-compose.yml). Used by
-  // scripts/fnmusic_token.py to find a live music-token session.
-  musicDbPath: process.env.FNMUSIC_DB_PATH || '/fnmusic-db/music.db',
-  tokenScript: path.join(ROOT, 'scripts/fnmusic_token.py'),
+  // 令牌只存于应用自有的普通文本文件（用户在设置页账密授权写入）。
   tokenCache: path.join(dataDir, 'fnmusic-token'),
   ffmpeg: process.env.FFMPEG_BIN || '/usr/bin/ffmpeg',
   ffprobe: process.env.FFPROBE_BIN || '/usr/bin/ffprobe',
@@ -155,28 +149,6 @@ async function ensureServerHost() {
 }
 await ensureServerHost();
 
-// OAuth-created fnOS accounts cannot use /user/password-login. Ask the
-// helper to pick a token the server actually accepts; it probes music.db
-// sessions and caches the winner, and is re-run (force) on 401 / 120001.
-async function resolveFnToken(force) {
-  if (!fs.existsSync(cfg.tokenScript)) return null;
-  const args = [cfg.tokenScript, '--db', cfg.musicDbPath,
-    // 用 fn.baseUrl（client 可能在启动探测后迁移到回环）而不是静态配置，
-    // 保持 token 解析与 API 调用走同一条链路。
-    '--base', fn.baseUrl, '--cache', cfg.tokenCache];
-  if (force) args.push('--force');
-  try {
-    const { stdout } = await execFileAsync('python3', args, {
-      timeout: 60000, maxBuffer: 64 * 1024,
-    });
-    return String(stdout).trim() || null;
-  } catch (err) {
-    const detail = String(err.stderr || err.message).trim().slice(0, 300);
-    log.warn(`[fnmusic] token resolver failed: ${detail}`);
-    return null;
-  }
-}
-
 // 通用网关发现：只在基址探测失败时触发，能通的实例不做任何扫描。
 const gateway = createGatewayDiscovery({ cfg, log });
 
@@ -184,11 +156,10 @@ const fn = createFnMusicClient({
   baseUrl: cfg.fnBaseUrl,
   username: cfg.fnUsername,
   password: cfg.fnPassword,
-  tokenProvider: resolveFnToken,
   log,
   discoverGateway: gateway.discover,
   onGatewayResolved: gateway.persist,
-  // 令牌缓存路径：设置页账密授权成功后写入，resolveFnToken 随后优先命中。
+  // 令牌缓存路径：设置页账密授权成功后写入，启动时从这里恢复会话。
   tokenCache: cfg.tokenCache,
 });
 const music = createMusicAdapter({ fn, storage, log, cfg });

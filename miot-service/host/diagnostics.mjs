@@ -240,5 +240,25 @@ export function createDiagnostics({ cfg, storage, log, gateway = null }) {
     return `fnmusic-miot-diag-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.log`;
   }
 
-  return { state, accessLogEnabled, initFromConfig, setDebugMode, exportLogs, attachmentName };
+  /** 应用配置文件夹根（cfg.dataDir = <appdata>/var/miot → 根 = <appdata>）。 */
+  function configDirRoot() {
+    return path.join(cfg.dataDir, '..', '..');
+  }
+
+  /**
+   * 把诊断日志写到应用配置文件夹，供手机端用户到 NAS 文件管理器取用。
+   * 手机 WebView 里 blob 下载与大量文本复制都不可靠，改为服务端落盘最稳妥。
+   */
+  async function saveLogsToFile({ lines } = {}) {
+    const result = await exportLogs({ lines });
+    const filename = attachmentName();
+    const dir = configDirRoot();
+    fs.mkdirSync(dir, { recursive: true });
+    const target = path.join(dir, filename);
+    fs.writeFileSync(target, result.body, { encoding: 'utf8', mode: 0o644 });
+    try { fs.chmodSync(target, 0o644); } catch { /* 属主已可读写即可 */ }
+    return { filename, path: target, bytes: Buffer.byteLength(result.body) };
+  }
+
+  return { state, accessLogEnabled, initFromConfig, setDebugMode, exportLogs, attachmentName, saveLogsToFile };
 }

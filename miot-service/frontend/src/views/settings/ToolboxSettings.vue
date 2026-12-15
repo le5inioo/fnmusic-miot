@@ -44,27 +44,52 @@ function setDebugLogEnabled(enabled: boolean): void {
   void saveConfig({ debug_log_enabled: enabled });
 }
 
-/** 导出控制层运行日志（服务端拼装文本，浏览器触发下载）。 */
+/** 服务端已拼好的日志下载到本地（桌面端行为）。 */
+function downloadLogFile(text: string, filename: string): void {
+  const blobUrl = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
+
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+/**
+ * 导出控制层运行日志。
+ * - 手机端：让服务端把日志写到 NAS 应用配置文件夹，只弹提示引导去取。
+ *   手机 WebView 里 blob 下载会被拦、大量文本复制会卡顿，落盘最稳妥。
+ * - 桌面端：保持浏览器直接下载。
+ */
 async function exportDiagnostics(): Promise<void> {
   if (debugExporting.value) return;
   debugExporting.value = true;
   try {
     const token = window.SongloftPlugin?.getAuthToken?.() || '';
-    const resp = await fetch(`${hostPathPrefix()}/diagnostics/logs?lines=2000`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    if (isMobile) {
+      const resp = await fetch(`${hostPathPrefix()}/diagnostics/logs/save?lines=2000`, {
+        method: 'POST',
+        headers,
+      });
+      const payload = await resp.json().catch(() => ({}));
+      if (!resp.ok || payload.success !== true) {
+        throw new Error(payload.error || `导出失败 (${resp.status})`);
+      }
+      notify(`日志已保存到配置文件夹：${payload.filename}`, 'success');
+      return;
+    }
+
+    const resp = await fetch(`${hostPathPrefix()}/diagnostics/logs?lines=2000`, { headers });
     if (!resp.ok) throw new Error(`导出失败 (${resp.status})`);
     const disposition = resp.headers.get('content-disposition') || '';
     const match = disposition.match(/filename="?([^";]+)"?/i);
     const filename = match ? match[1] : `fnmusic-miot-diag-${Date.now()}.log`;
-    const blobUrl = URL.createObjectURL(await resp.blob());
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    downloadLogFile(await resp.text(), filename);
     notify('诊断日志已导出', 'success');
   } catch (error) {
     notify(messageOf(error), 'error');

@@ -126,7 +126,14 @@ export function installSongloft({ cfg, storage, music, log }) {
     plugin: {
       // URLBuilder puts this first in the playback URL; keep it stable.
       getToken: async () => cfg.token,
-      getHostUrl: async () => `http://127.0.0.1:${cfg.port}`,
+      // Internal APIs (lyric / played report / prefetch probe / debug toggle)
+      // reach the control server through callHostAPI -> getHostUrl. Since the
+      // non-root hardening the control server binds a concrete LAN address
+      // (cfg.host), not 0.0.0.0/127.0.0.1; a hardcoded 127.0.0.1 makes these
+      // fetches fail and the lyric panel shows "获取失败". Use the actual
+      // listen address. index.mjs already normalizes cfg.host away from
+      // 0.0.0.0/::, so this is always a concrete, locally-reachable IP.
+      getHostUrl: async () => `http://${cfg.host}:${cfg.port}`,
       // SDK contract is Promise<string[]>: main.ts filters with
       // `typeof x === 'string'` and the settings page renders this list into
       // the server_host dropdown. Returning objects silently breaks both.

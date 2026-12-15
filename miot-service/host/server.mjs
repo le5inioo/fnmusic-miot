@@ -318,7 +318,22 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
         res.end(result.body);
         return;
       }
-
+      // 手机端导出：服务端把日志落到应用配置文件夹，前端只弹提示引导去 NAS 取。
+      // 手机 WebView 拦 blob 下载、复制大量文本会卡顿，落盘最稳。
+      if (pathname === '/diagnostics/logs/save' && diagnostics) {
+        if (!authorized(req, url, cfg)) { res.writeHead(401); res.end('unauthorized'); return; }
+        if (req.method !== 'POST') { res.writeHead(405, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'method not allowed' })); return; }
+        try {
+          const saved = await diagnostics.saveLogsToFile({ lines: url.searchParams.get('lines') });
+          log.info(`[diagnostics] log saved to config dir: ${saved.path} (${saved.bytes}B)`);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, filename: saved.filename, path: saved.path, bytes: saved.bytes }));
+        } catch (err) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: String(err?.message || err) }));
+        }
+        return;
+      }
       // 2e) 服务端口设置与首次安装/升级引导（宿主级，Node 直接处理）：
       //     GET  /ports/config      当前端口与 pending 状态
       //     GET  /ports/suggest     探测两个可用的随机端口
@@ -400,11 +415,17 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
       }
 
       // 4) Everything else is the plugin's REST surface.
-      if (!authorized(req, url, cfg)) { res.writeHead(401); res.end('unauthorized'); return; }
+      // DLNA 端点是 UPnP 渲染器：手机等投音客户端不会带应用 token。对齐上游
+      // plugin.json 的 publicPaths=["/dlna"] 设计，对 /dlna/ 端点豁免 token
+      // 鉴权，安全边界由 receiver 内部的 isLAN(remoteAddr) 保证——只接受局域网
+      // 投音，非局域网 IP 仍在 receiver.handle() 里被 403 拒绝。配置接口
+      // /receiver/config 不在豁免范围，改配置仍需 token。
+      const pluginPath = stripPluginPrefix(pathname);
+      if (!pluginPath.startsWith('/dlna/') && !authorized(req, url, cfg)) { res.writeHead(401); res.end('unauthorized'); return; }
       const body = await collectBody(req);
       const hreq = {
         method: req.method || 'GET',
-        path: stripPluginPrefix(pathname),
+        path: pluginPath,
         headers: flatHeaders(req.headers),
         body,
         query: queryString,

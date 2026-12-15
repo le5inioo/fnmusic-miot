@@ -1,9 +1,8 @@
 // FeiNiu Music (trim.music) private API client -- JS port of
 // fnmusic-ext/xiaomusic-service/fnmusic_client.py.
 //
-// The authx signature is the key asset here: it is already fully reverse
-// engineered in the downstream fork, so the Node control layer does not need
-// to read music.db directly.
+// 令牌只来自用户在设置页用账密授权后写入的 tokenCache（/user/password-login），
+// 不读取任何第三方应用数据库里的登录令牌。
 
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -134,17 +133,15 @@ async function isGatewayJson(r) {
   }
 }
 
-// tokenProvider(force) -> Promise<string|null>. On fnOS installs where the
-// account is OAuth-created, /user/password-login is unusable (code 120001);
-// the host supplies a live `music-token` session read from music.db instead.
-// Password login below remains as a fallback for accounts that do have one.
+// 令牌来源：用户在设置页用账密授权后写入 tokenCache；客户端启动时从该缓存
+// 恢复会话。不读取任何第三方应用数据库中的登录令牌。
 export function createFnMusicClient({
-  baseUrl, username, password, tokenProvider = null, log = console,
+  baseUrl, username, password, log = console,
   // 宿主注入的通用网关发现：仅当现有基址探测失败时调用，能通的用户零开销。
   // 见 host/gateway.mjs（不依赖任何端口白名单，适用于任意自定义网关端口）。
   discoverGateway = null, onGatewayResolved = null,
-  // 令牌缓存文件路径。设置页「飞牛音乐授权」用账密换到 token 后写入这里，
-  // 之后 resolveFnToken（fnmusic_token.py）会优先命中缓存，不再依赖 music.db。
+  // 令牌缓存文件路径。设置页「连接飞牛音乐」用账密换到 token 后写入这里，
+  // 之后 login() 启动时从这里恢复会话（应用自有的普通文本文件）。
   tokenCache = null,
 }) {
   let urlBase = String(baseUrl || 'http://127.0.0.1:5666').replace(/\/$/, '');
@@ -293,48 +290,38 @@ export function createFnMusicClient({
   async function login(force = false) {
     if (token && !force) return token;
     await normalizeBaseUrl();
-    if (tokenProvider) {
-      const before = urlBase;
+    // 从应用自有缓存恢复会话（用户此前在设置页账密授权写入）。
+    // force=true 表示上次用的令牌被服务端拒了，此时跳过缓存走账密重登；
+    // 但密码不落盘，最终仍需用户去设置页重新授权。
+    if (!force && tokenCache && fs.existsSync(tokenCache)) {
       try {
-        const supplied = await tokenProvider(force);
-        if (supplied) {
-          token = supplied;
+        const cached = String(fs.readFileSync(tokenCache, 'utf8')).trim();
+        if (cached) {
+          token = cached;
           return token;
         }
       } catch (err) {
-        log.warn?.(`[fnmusic] token provider: ${err.message}`);
-      }
-      // token 解析失败常见于网络未就绪；此时 normalizeBaseUrl 可能刚把
-      // 基址从 LAN IP 迁到回环，换链路再试一次。
-      await normalizeBaseUrl();
-      if (urlBase !== before) {
-        try {
-          const supplied = await tokenProvider(force);
-          if (supplied) {
-            token = supplied;
-            return token;
-          }
-        } catch (err) {
-          log.warn?.(`[fnmusic] token provider retry: ${err.message}`);
-        }
+        log.warn?.(`[fnmusic] 读取令牌缓存失败：${err.message}`);
       }
     }
-    try {
-      return await passwordLogin(username, password);
-    } catch (err) {
-      // 曾通过设置页授权过（存在令牌缓存）却走到这里，说明缓存令牌已失效且
-      // 读 DB 也不可用（无 ACL 的 OAuth 环境）。密码不落盘，无法自动重登，
-      // 给出明确引导，而不是让面板显示底层的 code=100001 之类错误。
-      if (tokenCache && fs.existsSync(tokenCache)) {
-        throw new FnMusicError('飞牛音乐令牌已失效，请在「设置 → 设备 → 飞牛音乐授权」重新连接');
+    // .env 里预置了账密时可直接重登；否则引导用户在设置页授权。
+    if (username && password) {
+      try {
+        return await passwordLogin(username, password);
+      } catch (err) {
+        log.warn?.(`[fnmusic] 账密自动登录失败：${err.message}`);
       }
-      throw err;
     }
+    if (tokenCache && fs.existsSync(tokenCache)) {
+      throw new FnMusicError('飞牛音乐令牌已失效，请在「设置 → 设备 → 连接飞牛音乐」重新连接');
+    }
+    throw new FnMusicError('飞牛音乐尚未授权，请在「设置 → 设备 → 连接飞牛音乐」输入账号密码');
   }
 
-  // 账密直登（绕过 tokenProvider / music.db）。login() 的 fallback 与设置页
-  // 「飞牛音乐授权」共用：成功时设置内部 token 与 useAuthx 并返回 token，
-  // 失败抛 FnMusicError。授权入口传入用户当次填写的账密，密码不落盘。
+  // 账密直登，走官方 /user/password-login。login() 的
+  // fallback 与设置页「连接飞牛音乐」共用：成功时设置内部 token 与 useAuthx
+  // 并返回 token，失败抛 FnMusicError。授权入口传入用户当次填写的账密，
+  // 密码不落盘。
   async function passwordLogin(user, pass) {
     await normalizeBaseUrl();
     const path = '/user/password-login';
@@ -361,8 +348,8 @@ export function createFnMusicClient({
     throw new FnMusicError(`login failed: ${lastError}`);
   }
 
-  // 用单个 token 做一次轻量探活（GET /user/me），与 fnmusic_token.py 的 probe 同构：
-  // 判定令牌是否真的被服务接受。不触发 login()，避免走 tokenProvider 读 DB。
+  // 用单个 token 做一次轻量探活（GET /user/me）：判定令牌是否真的被服务接受。
+  // 不触发 login()，避免自动重登或读任何本地数据库。
   async function probeToken(t) {
     if (!t) return false;
     const p = '/user/me';
@@ -380,8 +367,7 @@ export function createFnMusicClient({
     }
   }
 
-  // 与 fnmusic_token.py 的 write_cache 同构：纯文本 token、0600、原子替换。
-  // 写入后 resolveFnToken 会优先命中缓存，不再依赖 music.db。
+  // 纯文本 token、0600、原子替换写入应用自有缓存；login() 启动时从这里恢复会话。
   function writeTokenCache(t) {
     if (!tokenCache) return;
     try {
@@ -460,8 +446,8 @@ export function createFnMusicClient({
     };
   }
 
-  // 取消设置页保存的授权：删掉令牌缓存，并清掉当前连接的令牌，使下次请求
-  // 回退到旧路径（tokenProvider 读 DB / 账密登录），不再复用本次授权。
+  // 取消设置页保存的授权：删掉令牌缓存，并清掉当前连接的令牌，
+  // 使下次请求提示用户重新授权，不再复用本次授权。
   function unlinkAccount() {
     let removed = false;
     if (tokenCache) {

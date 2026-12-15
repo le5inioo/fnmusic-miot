@@ -62,13 +62,12 @@ const defaults = {
   FNMUSIC_MIOT_CONSOLE_PORT: '8776',
   MIOT_DATA_DIR: DATA_DIR,
   FNMUSIC_MIOT_SOCKET: path.join(APPDIR, 'fnmusic-miot.sock'),
-  FNMUSIC_DB_PATH: '/usr/local/apps/@appdata/trim.music/db/music.db',
 };
 for (const [k, v] of Object.entries(defaults)) {
   if (!process.env[k]) process.env[k] = v;
 }
 
-// 子进程 PATH 必须能找到 python3（token 解析脚本）与 ffprobe 等宿主工具。
+// 子进程 PATH 需能找到 ffprobe 等宿主工具。
 process.env.PATH = process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 
 function rotate(file) {

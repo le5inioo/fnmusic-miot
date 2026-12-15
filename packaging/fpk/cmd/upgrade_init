@@ -16,18 +16,6 @@ if [ "${NODE_MAJOR}" -lt 20 ]; then
     fnmusic_miot_fail "Node.js 版本过低（${NODE_BIN} 为 v${NODE_MAJOR}）：请安装 nodejs_v22（需 v20 及以上）"
 fi
 
-command -v python3 >/dev/null 2>&1 || fnmusic_miot_fail "未检测到 python3：控制层需要它读取飞牛音乐曲库会话"
-
-# 不硬检查曲库目录：run-as=package 下脚本以应用用户运行，trim.music 的 appdata
-# 父目录是 0770 root:root，包用户无法遍历，[ -d ] 会误报「目录不存在」。
-# 曲库可用性由控制层启动后经网关探测，这里只记录、不阻断升级。
-DB_DIR="${FNMUSIC_MUSIC_DB_DIR:-/usr/local/apps/@appdata/trim.music/db}"
-if [ -d "${DB_DIR}" ]; then
-    echo "[fnmusic-miot] 飞牛音乐曲库目录可访问：${DB_DIR}" >> "${FNMUSIC_MIOT_LOG}" 2>&1
-else
-    echo "[fnmusic-miot] 未直接检测到曲库目录 ${DB_DIR}（package 用户无权进入属主目录属正常现象，不影响升级；曲库可用性以启动后网关探测为准）" >> "${FNMUSIC_MIOT_LOG}" 2>&1
-fi
-
 # 可选增强 fnmusic-ext：只记录状态，不阻断升级。
 if command -v curl >/dev/null 2>&1 \
    && curl -fsS -m 2 --unix-socket /var/run/trim_music.socket \

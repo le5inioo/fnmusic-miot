@@ -1,6 +1,7 @@
 #!/bin/bash
-# 安装前硬性前置检查：Node.js 运行时（应用中心）、python3、飞牛音乐曲库目录。
+# 安装前硬性前置检查：Node.js 运行时（应用中心）。
 # fnmusic-ext 已降为可选增强，这里只记录其状态、不阻断安装。
+# 飞牛音乐令牌由用户在设置页账密授权，不读取任何第三方应用数据。
 # install_callback 会再校验一遍并给出更详细的错误。
 set -uo pipefail
 
@@ -17,20 +18,6 @@ fi
 NODE_MAJOR="$(fnmusic_miot_node_major "${NODE_BIN}")"
 if [ "${NODE_MAJOR}" -lt 20 ]; then
     fnmusic_miot_fail "Node.js 版本过低（${NODE_BIN} 为 v${NODE_MAJOR}）：请在应用中心安装 nodejs_v22（需 v20 及以上）"
-fi
-
-# 控制层用 python3 执行 scripts/fnmusic_token.py 解析飞牛音乐登录会话（纯标准库）。
-command -v python3 >/dev/null 2>&1 || fnmusic_miot_fail "未检测到 python3：控制层需要它读取飞牛音乐曲库会话"
-
-# 不硬检查曲库目录：run-as=package 下脚本以应用用户运行，而 trim.music 的
-# appdata 父目录是 0770 root:root，包用户无法遍历，[ -d ] 会误报「目录不存在」
-# （即使飞牛音乐已正常安装）。曲库实际可用性由控制层启动后经网关探测，
-# 这里仅做软探测记录，不阻断安装。OAuth 账号的会话 token 来源见 README「飞牛音乐鉴权」。
-DB_DIR="${FNMUSIC_MUSIC_DB_DIR:-/usr/local/apps/@appdata/trim.music/db}"
-if [ -d "${DB_DIR}" ]; then
-    echo "[fnmusic-miot] 飞牛音乐曲库目录可访问：${DB_DIR}" >> "${FNMUSIC_MIOT_LOG}" 2>&1
-else
-    echo "[fnmusic-miot] 未直接检测到曲库目录 ${DB_DIR}（package 用户无权进入属主目录属正常现象，不影响安装；曲库可用性以启动后网关探测为准）" >> "${FNMUSIC_MIOT_LOG}" 2>&1
 fi
 
 # 可选增强：ext 接管官方 socket 后会在 /_ext/healthz 应答；官方原生接口无此端点。

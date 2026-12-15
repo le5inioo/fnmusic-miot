@@ -226,11 +226,9 @@ fnmusic_miot_process_active() {
     fnmusic_miot_pid_alive "${pid}"
 }
 
-# 环境准备（包用户自身执行）：只需建目录、清旧 socket。不做 chown/setfacl —— 
-# package 模式下脚本已是应用用户，无特权也不应触碰其他应用的权限模型。
-# appdata/var 属主由平台在安装时按包用户自动设置；曲库 DB 的读 ACL 若历史
-# 安装已加则继续有效，全新安装下 DB 为 644、db 目录 755，只需 trim.music
-# 父目录的 x 权限（该目录为 root:root 770，属 fnOS 自身管理）。
+# 环境准备（包用户自身执行）：只需建目录、清旧 socket。不做任何特权提权 ——
+# package 模式下脚本已是应用用户，无特权也不触碰其他应用的权限或数据。
+# appdata/var 属主由平台在安装时按包用户自动设置。
 fnmusic_miot_prepare_runtime_user() {
     mkdir -p "${MIOT_DATA_ROOT}/miot" "${MIOT_LOG_DIR}" 2>/dev/null || true
     rm -f "${MIOT_SOCKET}" 2>/dev/null || true
@@ -593,8 +591,7 @@ fnmusic_miot_env_setup() {
 
     # 容器版（1.0.0）的 .env 里 MIOT_PORT=8006 是容器内监听端口，与原生版语义不同；
     # 只有识别到这组遗留特征时才强制改端口，其余情况一律尊重用户自定义值。
-    if grep -qE '^[[:space:]]*(export[[:space:]]+)?MIOT_DATA_DIR=/data/miot' "${env_file}" 2>/dev/null \
-       || grep -qE '^[[:space:]]*(export[[:space:]]+)?FNMUSIC_DB_PATH=/fnmusic-db' "${env_file}" 2>/dev/null; then
+    if grep -qE '^[[:space:]]*(export[[:space:]]+)?MIOT_DATA_DIR=/data/miot' "${env_file}" 2>/dev/null; then
         legacy=1
     fi
     ctrl_port="${MIOT_DEFAULT_PORT}"
@@ -644,14 +641,12 @@ fnmusic_miot_env_setup() {
     _miot_env_set FNMUSIC_MIOT_CONSOLE_HOST "127.0.0.1"
     _miot_env_set FNMUSIC_MIOT_CONSOLE_PORT "${console_port}"
     _miot_env_set FNMUSIC_MIOT_SOCKET "${MIOT_SOCKET}"
-    _miot_env_set FNMUSIC_DB_PATH "/usr/local/apps/@appdata/trim.music/db/music.db"
     # 容器版把网关 token 写进了 .env；原生版的 token 只存在 MIOT_TOKEN_FILE 里。
     _miot_env_del MIOT_TOKEN
 
     # 只补缺失：这些键与部署形态无关，用户可能手工改过。
     _miot_env_add MIOT_REQUIRE_AUTH true
     _miot_env_add MIOT_SERVER_HOST_FORCE false
-    _miot_env_add FNMUSIC_MUSIC_DB_DIR "/usr/local/apps/@appdata/trim.music/db"
 
     # 网关端口 / 基址不再依赖 LAN IP 是否探测成功（回环基址本来就不需要 IP），
     # 也不再把 6688 当唯一答案：conf 解析成功时对齐端口，并纠正脚本自动生成
