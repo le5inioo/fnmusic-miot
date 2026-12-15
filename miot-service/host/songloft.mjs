@@ -127,13 +127,17 @@ export function installSongloft({ cfg, storage, music, log }) {
       // URLBuilder puts this first in the playback URL; keep it stable.
       getToken: async () => cfg.token,
       // Internal APIs (lyric / played report / prefetch probe / debug toggle)
-      // reach the control server through callHostAPI -> getHostUrl. Since the
-      // non-root hardening the control server binds a concrete LAN address
-      // (cfg.host), not 0.0.0.0/127.0.0.1; a hardcoded 127.0.0.1 makes these
-      // fetches fail and the lyric panel shows "获取失败". Use the actual
-      // listen address. index.mjs already normalizes cfg.host away from
-      // 0.0.0.0/::, so this is always a concrete, locally-reachable IP.
-      getHostUrl: async () => `http://${cfg.host}:${cfg.port}`,
+      // reach the control server through callHostAPI -> getHostUrl.
+      //
+      // These run INSIDE this very process, so they must use the loopback
+      // address: there is no reason to hairpin out to the LAN IP and back.
+      // On package-mode installs (fnOS container) a process cannot always
+      // reach its own LAN IP even though the speaker (external) can -- that
+      // produced a flood of `fetch failed` for lyric / played-report / debug
+      // sync while playback itself was fine. startServer() now binds BOTH the
+      // LAN IP (for the speaker) and 127.0.0.1 (for these internal calls), so
+      // loopback is always reachable and independent of network/NAT quirks.
+      getHostUrl: async () => `http://127.0.0.1:${cfg.port}`,
       // SDK contract is Promise<string[]>: main.ts filters with
       // `typeof x === 'string'` and the settings page renders this list into
       // the server_host dropdown. Returning objects silently breaks both.

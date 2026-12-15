@@ -194,7 +194,7 @@ function mergePlayParams(searchParams, opts) {
 
 export async function startServer({ cfg, streamHandler, coverHandler, lyricHandler, compat, log, diagnostics, ports, fn }) {
   const accessLogEnabled = () => (diagnostics ? diagnostics.accessLogEnabled() : true);
-  const server = http.createServer(async (req, res) => {
+  const requestHandler = async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     let pathname = url.pathname;
     const queryString = url.search.replace(/^\?/, '');
@@ -466,11 +466,12 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: String(err?.message || err) }));
     }
-  });
+  };
+  const server = http.createServer(requestHandler);
 
   const wss = new WebSocketServer({ noServer: true });
   let wsSeq = 0;
-  server.on('upgrade', (req, socket, head) => {
+  const upgradeHandler = (req, socket, head) => {
     const url = new URL(req.url, 'http://localhost');
     if (!authorized(req, url, cfg)) { socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -485,7 +486,8 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
       Promise.resolve(globalThis.onWebSocket?.(wsreq, inbound))
         .catch((err) => log.error(`[ws] ${err.stack || err.message}`));
     });
-  });
+  };
+  server.on('upgrade', upgradeHandler);
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -493,10 +495,28 @@ export async function startServer({ cfg, streamHandler, coverHandler, lyricHandl
   });
   log.info(`[server] listening on ${cfg.host}:${cfg.port}`);
 
+  // The control layer (bundle/main.js) runs in THIS process and calls back into
+  // the host API via callHostAPI -> 127.0.0.1.  Bind loopback as well so those
+  // internal fetches never hairpin through the LAN IP (which is unreachable
+  // from inside the container on some package-mode installs).  Loopback is not
+  // 0.0.0.0, so this stays within the non-root / no-wildcard review rules.
+  // If cfg.host is already loopback, reuse the single server.
+  let loopbackServer = null;
+  if (cfg.host !== '127.0.0.1' && cfg.host !== 'localhost' && cfg.host !== '::1') {
+    loopbackServer = http.createServer(requestHandler);
+    loopbackServer.on('upgrade', upgradeHandler);
+    await new Promise((resolve, reject) => {
+      loopbackServer.once('error', reject);
+      loopbackServer.listen(cfg.port, '127.0.0.1', () => { loopbackServer.off('error', reject); resolve(); });
+    });
+    log.info(`[server] internal API also listening on 127.0.0.1:${cfg.port}`);
+  }
+
   return {
     async close() {
       for (const client of wss.clients) client.terminate();
       await new Promise((resolve) => wss.close(resolve));
+      if (loopbackServer) await new Promise((resolve) => loopbackServer.close(resolve));
       await new Promise((resolve) => server.close(resolve));
     },
   };
