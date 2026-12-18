@@ -364,7 +364,8 @@ export class MusicCommandService {
       memoryEnabled = pluginConfig.voice_memory_enabled;
       await this.memoryService.setMaxRecords(pluginConfig.voice_memory_max_records);
       if (options.current?.() === false) return false;
-      if (memoryEnabled) {
+      // 歌手请求不能被上次播放的单曲记忆截获。
+      if (memoryEnabled && ruleResult?.command.type !== 'play_artist') {
         const memoryHandled = await this.tryHandleMemory(query, accountId, msg.device_id);
         if (memoryHandled) {
           return true;
@@ -385,7 +386,7 @@ export class MusicCommandService {
 
       // 执行口令
       const playedSong = await this.executeCommand(result, accountId, msg.device_id);
-      if (memoryEnabled && (result.command.type === 'play_song' || result.command.type === 'play_artist') && playedSong) {
+      if (memoryEnabled && result.command.type === 'play_song' && playedSong) {
         this.queueMemorySuccess(query, playedSong);
       }
       return true;
@@ -405,7 +406,7 @@ export class MusicCommandService {
         if (aiResult.confidence !== 'low' && aiResult.action !== 'unknown') {
           songloft.log.info(`[MusicCommandService] [AI] → Executing fallback (high confidence, action=${aiResult.action})`);
           const playedSong = await this.executeAIResult(aiResult, accountId, msg.device_id, { current: options.current, nativeReply: msg.message.response.answer[0]?.content });
-          if (memoryEnabled && (aiResult.action === 'play_song' || aiResult.action === 'play_artist') && playedSong) {
+          if (memoryEnabled && aiResult.action === 'play_song' && playedSong) {
             this.queueMemorySuccess(query, playedSong);
           }
           return true;
@@ -824,7 +825,18 @@ export class MusicCommandService {
 
   /** 真实语音与规则测试共用匹配；内置口令仅在所有已启用口令都未命中时兜底。 */
   private async matchRuleCommand(query: string): Promise<MatchResult | null> {
-    const configured = await this.matchCommand(query);
+    const commands = await this.configManager.getVoiceCommands();
+    const configured = this.matchCommand(query, commands);
+    const artist = commands.find(cmd => cmd.enabled && cmd.type === 'play_artist');
+    // 先保留控制、自定义歌单等指令。跳字匹配可能把「播放孙燕姿的歌曲」
+    // 吃成「播放歌曲」+ 空参数，因此必须从原句提取歌手。
+    if (artist && (!configured || configured.command.type === 'play_song' || configured.command.type === 'set_play_mode')) {
+      const text = decodeMojibake(query).trim();
+      const match = text.match(/^(?:小爱同学[，, ]*)?(?:请你?|麻烦你)?(?:帮我|给我)?((?:随机|顺序|循环)?播放|放几首|放点|放|我想听|我要听|想听|来几首|来点|听听)(.{1,32}?)的(?:全部|所有|热门|经典)?(?:歌曲|歌儿?|音乐|曲子)(?:吧|好吗)?[，。！？!?,\s]*$/u);
+      if (match && !/^(?:歌单|列表|歌曲|音乐|收藏|喜欢|我的)/u.test(match[2])) {
+        return { command: artist, keyword: match[1], argument: match[2].trim() };
+      }
+    }
     const withStop = configured ?? this.matchBuiltinStopCommand(query);
     return withStop ?? this.matchBuiltinPlayCommand(query);
   }
@@ -835,9 +847,8 @@ export class MusicCommandService {
    * @param query - 用户说的话
    * @returns 匹配结果，null 表示未匹配
    */
-  private async matchCommand(query: string): Promise<MatchResult | null> {
+  private matchCommand(query: string, commands: VoiceCommand[]): MatchResult | null {
     const q = decodeMojibake(query);
-    const commands = await this.configManager.getVoiceCommands();
     if (commands.length === 0) {
       return null;
     }
