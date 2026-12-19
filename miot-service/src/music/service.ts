@@ -35,6 +35,7 @@ interface MatchResult {
   command: VoiceCommand;
   keyword: string;
   argument: string;
+  inferArtist?: boolean;
 }
 
 interface MessageOptions {
@@ -75,7 +76,47 @@ interface PlayedSong {
   songIndex?: number;
 }
 
+type SearchIntent = 'song' | 'artist' | 'auto';
+type LibraryTrack = Parameters<PlaylistManager['playWithSongs']>[0][number] & { isOnline?: boolean };
+
+function searchKey(value: string): string {
+  return String(value ?? '').normalize('NFKC').toLowerCase().replace(/[\s·.,，!?！？。_-]/gu, '');
+}
+
+function titleKey(title: string): string {
+  return searchKey(String(title ?? '').replace(/^\s*\[lx-[^\]]+\]\s*/i, ''));
+}
+
+function matchesArtistCredit(credit: string, key: string): boolean {
+  const full = searchKey(credit);
+  if (full === key) return true;
+  // 洛雪音源可能返回 G.E.M.邓紫棋、邓紫棋（G.E.M.）等署名。
+  // 仅去掉首尾英文艺名，中文部分仍须完整匹配。
+  if (!/^\p{Script=Han}{2,}$/u.test(key)) return false;
+  const pair = full.match(/^(?:[a-z]{2,}\(?(\p{Script=Han}{2,})\)?|(\p{Script=Han}{2,})\(?[a-z]{2,}\)?)$/u);
+  return !!pair && (pair[1] || pair[2]) === key;
+}
+
+function artistTracks(rows: LibraryTrack[], artist: string): LibraryTrack[] {
+  const key = searchKey(artist);
+  if (!key) return [];
+  const tracks = new Map<string, LibraryTrack>();
+  for (const song of rows) {
+    if (!song?.url || !song.artist) continue;
+    const credits = song.artist.split(/\s*(?:、|[,，;；/&＆|+]|\bfeat\b\.?|\bft\b\.?)\s*/i);
+    if (searchKey(song.artist) !== key && !credits.some(name => matchesArtistCredit(name, key))) continue;
+    const title = titleKey(song.title);
+    if (!title || /伴奏|纯音乐|instrumental|karaoke/i.test(title)) continue;
+    const previous = tracks.get(title);
+    if (!previous || ((previous.is_online || previous.isOnline) && !song.is_online && !song.isOnline)) {
+      tracks.set(title, song);
+    }
+  }
+  return [...tracks.values()];
+}
+
 type SongSearchCandidate =
+  | { source: 'artist_queue'; songs: LibraryTrack[]; artist: string }
   | { source: 'local_index'; loc: SongLocation }
   | { source: 'remote_song'; song: StandaloneSongCandidate }
 
@@ -364,8 +405,10 @@ export class MusicCommandService {
       memoryEnabled = pluginConfig.voice_memory_enabled;
       await this.memoryService.setMaxRecords(pluginConfig.voice_memory_max_records);
       if (options.current?.() === false) return false;
-      if (memoryEnabled) {
-        const memoryHandled = await this.tryHandleMemory(query, accountId, msg.device_id);
+      // 歌手请求不能被上次播放的单曲记忆截获。
+      if (memoryEnabled && ruleResult?.command.type !== 'play_artist') {
+        const possibleArtist = ruleResult?.inferArtist ? ruleResult.argument : undefined;
+        const memoryHandled = await this.tryHandleMemory(query, accountId, msg.device_id, possibleArtist);
         if (memoryHandled) {
           return true;
         }
@@ -385,7 +428,8 @@ export class MusicCommandService {
 
       // 执行口令
       const playedSong = await this.executeCommand(result, accountId, msg.device_id);
-      if (memoryEnabled && (result.command.type === 'play_song' || result.command.type === 'play_artist') && playedSong) {
+      if (memoryEnabled && result.command.type === 'play_song' && playedSong &&
+          (!result.inferArtist || titleKey(playedSong.songName) === searchKey(result.argument))) {
         this.queueMemorySuccess(query, playedSong);
       }
       return true;
@@ -405,7 +449,7 @@ export class MusicCommandService {
         if (aiResult.confidence !== 'low' && aiResult.action !== 'unknown') {
           songloft.log.info(`[MusicCommandService] [AI] → Executing fallback (high confidence, action=${aiResult.action})`);
           const playedSong = await this.executeAIResult(aiResult, accountId, msg.device_id, { current: options.current, nativeReply: msg.message.response.answer[0]?.content });
-          if (memoryEnabled && (aiResult.action === 'play_song' || aiResult.action === 'play_artist') && playedSong) {
+          if (memoryEnabled && aiResult.action === 'play_song' && playedSong) {
             this.queueMemorySuccess(query, playedSong);
           }
           return true;
@@ -466,7 +510,7 @@ export class MusicCommandService {
     this.memoryInitialized = this.memoryService.isInitialized();
   }
 
-  private async tryHandleMemory(query: string, accountId: string, deviceId: string): Promise<boolean> {
+  private async tryHandleMemory(query: string, accountId: string, deviceId: string, possibleArtist?: string): Promise<boolean> {
     try {
       await this.ensureMemoryInitialized();
       if (!this.memoryInitialized) {
@@ -507,6 +551,8 @@ export class MusicCommandService {
         return false;
       }
 
+      // 保留歌名精确命中的记忆，但别把「我想听周杰伦」固定到某一首歌。
+      if (possibleArtist && titleKey(record.songName ?? '') !== searchKey(possibleArtist)) return false;
       const playedSong = await this.executeMemorySong(record, query, accountId, deviceId);
       if (!playedSong) {
         void this.memoryService.recordFailure(query, record.id).catch(error => {
@@ -824,9 +870,34 @@ export class MusicCommandService {
 
   /** 真实语音与规则测试共用匹配；内置口令仅在所有已启用口令都未命中时兜底。 */
   private async matchRuleCommand(query: string): Promise<MatchResult | null> {
-    const configured = await this.matchCommand(query);
+    const commands = await this.configManager.getVoiceCommands();
+    const configured = this.matchCommand(query, commands);
+    const artist = commands.find(cmd => cmd.enabled && cmd.type === 'play_artist');
+    // 先保留控制、自定义歌单等指令。跳字匹配可能把「播放孙燕姿的歌曲」
+    // 吃成「播放歌曲」+ 空参数，因此必须从原句提取歌手。
+    const fuzzyArtist = configured?.command.type === 'play_artist' && !query.includes(configured.keyword);
+    if (artist && (!configured || fuzzyArtist || configured.command.type === 'play_song' || configured.command.type === 'set_play_mode')) {
+      const text = decodeMojibake(query).trim()
+        .replace(/^(?:小爱同学[，, ]*)?(?:请你?|麻烦你)?(?:帮我|给我)?/u, '')
+        .replace(/[，。！？!?,\s]+$/u, '');
+      const match = text.match(/^((?:随机|顺序|循环)?播放|放几首|放点|放|我想听|我要听|想听|来几首|来点|听听)(.{1,32}?)(?:这位歌手|歌手)?的(?:全部|所有|热门|经典)?(?:歌曲|歌儿?|音乐|曲子)(?:吧|好吗)?$/u);
+      if (match && match[2].trim() && !/^(?:歌单|列表|歌曲|音乐|收藏|喜欢|我的)/u.test(match[2])) {
+        return { command: artist, keyword: match[1], argument: match[2].trim() };
+      }
+    }
     const withStop = configured ?? this.matchBuiltinStopCommand(query);
-    return withStop ?? this.matchBuiltinPlayCommand(query);
+    const result = withStop ?? this.matchBuiltinPlayCommand(query);
+    // 「我想听周杰伦」先按单曲查找，复用同一批搜索结果判断是否为歌手。
+    if (artist && result?.command.type === 'play_song' &&
+        /^(播放|我想听|我要听|想听|来几首|放点)$/u.test(result.keyword) && result.argument) {
+      result.inferArtist = true;
+    }
+    if (!result && artist) {
+      const match = decodeMojibake(query).trim().match(/^(来几首|放点|想听)(.{1,32})$/u);
+      const song = commands.find(cmd => cmd.enabled && cmd.type === 'play_song');
+      if (song && match) return { command: song, keyword: match[1], argument: match[2], inferArtist: true };
+    }
+    return result;
   }
 
   /**
@@ -835,9 +906,8 @@ export class MusicCommandService {
    * @param query - 用户说的话
    * @returns 匹配结果，null 表示未匹配
    */
-  private async matchCommand(query: string): Promise<MatchResult | null> {
+  private matchCommand(query: string, commands: VoiceCommand[]): MatchResult | null {
     const q = decodeMojibake(query);
-    const commands = await this.configManager.getVoiceCommands();
     if (commands.length === 0) {
       return null;
     }
@@ -975,7 +1045,7 @@ export class MusicCommandService {
         await this.executePlayIndex(`${result.keyword}${result.argument}`, accountId, deviceId);
         break;
       case 'play_song':
-        playedSong = await this.executePlaySong(result.argument, accountId, deviceId);
+        playedSong = await this.executePlaySong(result.argument, accountId, deviceId, undefined, result.inferArtist);
         break;
       case 'play_artist':
         playedSong = await this.executePlayArtist(result.argument, accountId, deviceId);
@@ -1160,7 +1230,7 @@ export class MusicCommandService {
       if (!result.success || !this.indexingManager.isIndexReady()) {
         songloft.log.warn('[MusicCommandService] Playlist index refresh failed');
         if (hasExplicitName) {
-          await this.playExternalFallback(playlistName, pm, accountId, deviceId, `未找到歌单：${playlistName}`);
+          await this.playExternalFallback(playlistName, pm, accountId, deviceId, 'song', `未找到歌单：${playlistName}`);
         }
         return;
       }
@@ -1185,7 +1255,7 @@ export class MusicCommandService {
       const indexStatus = this.indexingManager.getStatus();
       songloft.log.warn(`[MusicCommandService] Playlist not found: ${playlistName} (indexReady=${indexStatus.ready} playlists=${indexStatus.playlist_count} refreshing=${indexStatus.is_refreshing})`);
       if (hasExplicitName) {
-        await this.playExternalFallback(playlistName, pm, accountId, deviceId, `未找到歌单：${playlistName}`);
+        await this.playExternalFallback(playlistName, pm, accountId, deviceId, 'song', `未找到歌单：${playlistName}`);
       } else {
         await this.minaService.textToSpeech(accountId, deviceId, `未找到歌单：${playlistName}`);
       }
@@ -1250,7 +1320,7 @@ export class MusicCommandService {
     // 只有这时才退回外部搜索；非空歌单的失败只记 error，不再误播单曲。
     if (hasExplicitName && pm.getTotalSongs() === 0 && !pm.isLastPlayNotFound()) {
       songloft.log.warn(`[MusicCommandService] Playlist truly empty (0 songs loaded): ${playlistName}, trying external search`);
-      await this.playExternalFallback(playlistName, pm, accountId, deviceId, `歌单${playlistName}为空，外部搜索未找到可播放歌曲`);
+      await this.playExternalFallback(playlistName, pm, accountId, deviceId, 'song', `歌单${playlistName}为空，外部搜索未找到可播放歌曲`);
       return;
     }
 
@@ -1304,7 +1374,7 @@ export class MusicCommandService {
    * 通过 IndexingManager 模糊匹配歌曲名，获取所在歌单及索引，然后调用 PlaylistManager 播放
    * 翻译自 Go 版本: voicecmd/engine.go executePlaySong
    */
-  private async executePlaySong(songName: string, accountId: string, deviceId: string, artist?: string): Promise<PlayedSong | null> {
+  private async executePlaySong(songName: string, accountId: string, deviceId: string, artist?: string, inferArtist = false): Promise<PlayedSong | null> {
     // 「随机播放李志的歌」让位给 play_song 后，argument 是整句「李志的歌」。
     // 这不是歌名而是「歌手 + 口语后缀」，应交给 play_artist 按歌手搜整批曲目；
     // 直接按歌名搜「李志的歌」会 0 命中。只在后缀句式明确时才转向，正常歌名不动。
@@ -1320,7 +1390,7 @@ export class MusicCommandService {
     this.cancelPendingResume(accountId, deviceId);
     const pm = await this.playlistManagerMap.getOrCreate(accountId, deviceId);
 
-    // 本地多字段搜索用歌名+歌手（配合 cover 匹配提升命中）；在线 hint / TTS 文案仍用纯歌名
+    // 本地多字段搜索用歌名+歌手（配合 cover 匹配提升命中）；在线搜索和 TTS 文案仍用纯歌名
     const searchTerm = artist && artist.trim() ? `${songName} ${artist.trim()}` : songName;
 
     // 空参数处理：「播放音乐」这类泛用起播口令
@@ -1348,7 +1418,7 @@ export class MusicCommandService {
     }
 
     const config = await this.configManager.getConfig();
-    const hint = this.buildExternalSearchHint(songName, artist);
+    const intent: SearchIntent = inferArtist ? 'auto' : 'song';
     const priority = this.normalizeSearchPriority(config.search_priority);
     // warn 级：这是搜歌链路的入口锚点。插件日志默认都是 info，而宿主 log level 常被设为
     // error/warn，导出的日志连一条插件记录都没有，问题完全不可定位
@@ -1364,12 +1434,12 @@ export class MusicCommandService {
       const result = await (async () => {
         switch (priority) {
           case 'local_first':
-            return this.executePlaySongLocalFirst(songName, searchTerm, hint, pm, accountId, deviceId);
+            return this.executePlaySongLocalFirst(songName, searchTerm, intent, pm, accountId, deviceId);
           case 'external_first':
-            return this.executePlaySongExternalFirst(songName, searchTerm, hint, pm, accountId, deviceId);
+            return this.executePlaySongExternalFirst(songName, searchTerm, intent, pm, accountId, deviceId);
           case 'parallel':
           default:
-            return this.executePlaySongParallel(songName, searchTerm, hint, pm, accountId, deviceId);
+            return this.executePlaySongParallel(songName, searchTerm, intent, pm, accountId, deviceId);
         }
       })();
       songloft.log.info(`[MusicCommandService] Parallel search done in ${Date.now() - parallelStart}ms result=${result !== null}`);
@@ -1466,7 +1536,7 @@ export class MusicCommandService {
 
     if (!(await this.indexingManager.waitForReady(INDEX_READY_WAIT_MS))) {
       songloft.log.warn('[MusicCommandService] Index not ready for play_artist');
-      return this.playExternalFallback(cleanArtist, pm, accountId, deviceId, `未找到歌手${cleanArtist}的歌曲`);
+      return this.playExternalFallback(cleanArtist, pm, accountId, deviceId, 'artist', `未找到歌手${cleanArtist}的歌曲`);
     }
 
     // findSongsByArtist 只遍历歌单歌曲缓存，缓存未就绪时必然返回空、被误报成
@@ -1476,7 +1546,7 @@ export class MusicCommandService {
     const artistLocs = this.indexingManager.findSongsByArtist(cleanArtist);
     if (artistLocs.length === 0) {
       songloft.log.warn(`[MusicCommandService] No songs found for artist: ${cleanArtist} (playlistCacheReady=${this.indexingManager.isPlaylistCacheReady()})`);
-      return this.playExternalFallback(cleanArtist, pm, accountId, deviceId, `未找到歌手${cleanArtist}的歌曲`);
+      return this.playExternalFallback(cleanArtist, pm, accountId, deviceId, 'artist', `未找到歌手${cleanArtist}的歌曲`);
     }
 
     songloft.log.info(`[MusicCommandService] play_artist: found ${artistLocs.length} songs for "${cleanArtist}"`);
@@ -1510,7 +1580,7 @@ export class MusicCommandService {
 
     if (fullSongs.length === 0) {
       songloft.log.warn(`[MusicCommandService] play_artist: no playable songs found for "${cleanArtist}"`);
-      return this.playExternalFallback(cleanArtist, pm, accountId, deviceId, `加载歌手${cleanArtist}的歌曲失败，外部搜索未找到可播放歌曲`);
+      return this.playExternalFallback(cleanArtist, pm, accountId, deviceId, 'artist', `加载歌手${cleanArtist}的歌曲失败，外部搜索未找到可播放歌曲`);
     }
 
     const startIndex = Math.floor(Math.random() * fullSongs.length);
@@ -1536,12 +1606,12 @@ export class MusicCommandService {
     pm: PlaylistManager,
     accountId: string,
     deviceId: string,
+    intent: SearchIntent,
     failureText: string,
   ): Promise<PlayedSong | null> {
     songloft.log.warn(`[MusicCommandService] Local artist/playlist unavailable, trying external search: "${keyword}"`);
     try {
-      // 歌手/歌单名称仅作 keyword，不伪装成具体歌名 hint，避免限制搜索源的候选。
-      const candidate = await this.findExternalSongCandidate(keyword, null);
+      const candidate = await this.findLibrarySongCandidate(keyword, intent);
       if (candidate) {
         const played = await this.playSongCandidate(candidate, pm, keyword, keyword, accountId, deviceId);
         if (played) return played;
@@ -1559,17 +1629,10 @@ export class MusicCommandService {
       : 'parallel';
   }
 
-  private buildExternalSearchHint(songName: string, artist?: string): { title: string; artist?: string; duration?: number } | null {
-    const title = songName.trim();
-    if (!title) return null;
-    const artistName = artist?.trim();
-    return artistName ? { title, artist: artistName } : { title };
-  }
-
   private async executePlaySongLocalFirst(
     songName: string,
     searchTerm: string,
-    hint: { title: string; artist?: string; duration?: number } | null,
+    intent: SearchIntent,
     pm: PlaylistManager,
     accountId: string,
     deviceId: string,
@@ -1580,7 +1643,7 @@ export class MusicCommandService {
     }
 
     songloft.log.warn(`[MusicCommandService] Song not found locally: ${songName}, trying online search`);
-    const external = await this.findExternalSongCandidate(songName, hint);
+    const external = await this.findLibrarySongCandidate(songName, intent);
     if (!external) {
       return null;
     }
@@ -1590,12 +1653,12 @@ export class MusicCommandService {
   private async executePlaySongExternalFirst(
     songName: string,
     searchTerm: string,
-    hint: { title: string; artist?: string; duration?: number } | null,
+    intent: SearchIntent,
     pm: PlaylistManager,
     accountId: string,
     deviceId: string,
   ): Promise<PlayedSong | null> {
-    const external = await this.findExternalSongCandidate(songName, hint);
+    const external = await this.findLibrarySongCandidate(songName, intent);
     if (external) {
       const played = await this.playSongCandidate(external, pm, searchTerm, songName, accountId, deviceId);
       if (played) {
@@ -1628,14 +1691,14 @@ export class MusicCommandService {
   private async executePlaySongParallel(
     songName: string,
     searchTerm: string,
-    hint: { title: string; artist?: string; duration?: number } | null,
+    intent: SearchIntent,
     pm: PlaylistManager,
     accountId: string,
     deviceId: string,
   ): Promise<PlayedSong | null> {
     let pending = this.pendingCandidateTasks([
       this.findLocalSongCandidate(searchTerm),
-      this.findExternalSongCandidate(songName, hint),
+      this.findLibrarySongCandidate(songName, intent),
     ]);
 
     // 上一个试过但播放失败的源；null 表示当前这次是首选而非回落。
@@ -1809,10 +1872,10 @@ export class MusicCommandService {
    * /music/api/v1/search/track，返回的歌曲已由 adapter register() 建立好
    * id -> guid 映射，url 形如 /api/v1/songs/{id}/play，可复用 URLBuilder +
    * host/server.mjs 那条已真机验证的播放链路（含 WMA 强制转码、Range seek）。
-   * 返回 remote_song 候选：不导入曲库、不依赖 /api/v1/songs/remote，
+   * 返回单曲或歌手队列候选：不导入曲库、不依赖 /api/v1/songs/remote，
    * 也不需要用户额外安装搜索源插件。
    */
-  private async findLibrarySongCandidate(songName: string): Promise<SongSearchCandidate | null> {
+  private async findLibrarySongCandidate(songName: string, intent: SearchIntent): Promise<SongSearchCandidate | null> {
     const started = Date.now();
     try {
       // 两个开关分别控制飞牛本地曲库 / ext 联网音源；缺省视为开启，兼容旧配置。
@@ -1823,19 +1886,32 @@ export class MusicCommandService {
         songloft.log.info(`[MusicCommandService] Library search disabled by config (local+online off): ${songName}`);
         return null;
       }
-      const rows = await songloft.songs.search(songName) as any[];
+      const rows = await songloft.songs.search(songName);
       if (!Array.isArray(rows) || rows.length === 0) {
         songloft.log.info(`[MusicCommandService] Library search missed for: ${songName}`);
         return null;
       }
       // 按 is_online 过滤：本地搜索只留曲库曲目，外部搜索只留 ext 联网音源。
-      const allowed = rows.filter((s) => {
+      const allowed = rows.map(row => ({
+        cover_path: '', cache_hash: '', isOnline: false, is_online: false, ...row, lyric_url: row?.lyric_url ?? '',
+      })).filter((s) => {
+        if (!s?.url) return false;
         const online = s?.is_online === true || s?.isOnline === true;
         return online ? allowOnline : allowLocal;
       });
       if (allowed.length === 0) {
         songloft.log.info(`[MusicCommandService] Library search filtered out by config for: ${songName} (local=${allowLocal}, online=${allowOnline})`);
         return null;
+      }
+      if (intent !== 'song') {
+        const tracks = artistTracks(allowed, songName);
+        const keyword = searchKey(songName);
+        const exactTitle = allowed.some(row => titleKey(row.title) === keyword);
+        if (intent === 'artist' || (!exactTitle && tracks.length > 1)) {
+          if (!tracks.length) return null;
+          if (tracks.length === 1) return { source: 'remote_song', song: tracks[0] };
+          return { source: 'artist_queue', songs: tracks, artist: songName };
+        }
       }
       const best = this.pickLibrarySong(allowed, songName);
       if (!best) {
@@ -1880,16 +1956,6 @@ export class MusicCommandService {
     return best;
   }
 
-  private async findExternalSongCandidate(
-    songName: string,
-    hint: { title: string; artist?: string; duration?: number } | null,
-  ): Promise<SongSearchCandidate | null> {
-    // 搜索统一走飞牛音乐（本地曲库 + ext 联网音源），由
-    // fnmusic_local_search_enabled / fnmusic_online_search_enabled 两个开关控制。
-    // 用户自配的外部搜索源已移除，不再作为兜底。
-    return await this.findLibrarySongCandidate(songName);
-  }
-
   private async playSongCandidate(
     candidate: SongSearchCandidate,
     pm: PlaylistManager,
@@ -1904,6 +1970,16 @@ export class MusicCommandService {
       case 'local_index': {
         const playedLoc = await this.playIndexedSong(candidate.loc, pm, searchTerm, requestedSongName, accountId, deviceId);
         return playedLoc ? this.playedSongFromLocation(playedLoc) : null;
+      }
+      case 'artist_queue': {
+        const { songs, artist } = candidate;
+        const current = titleKey(pm.getCurrentSong()?.title ?? '');
+        const choices = songs.map((_, i) => i).filter(i => titleKey(songs[i].title) !== current);
+        const start = choices[Math.floor(Math.random() * choices.length)] ?? 0;
+        // 搜索结果只在本次会话有效，重启时不能用本地索引还原该队列。
+        if (!await pm.playWithSongs(songs, start, 'random', '歌手: ' + artist, '')) return null;
+        const song = pm.getCurrentSong() ?? songs[start];
+        return { songId: song.id, songName: song.title, artist: song.artist };
       }
       case 'remote_song': {
         const played = await this.playStandaloneSong(candidate.song, pm);

@@ -2431,6 +2431,10 @@ export class PlaylistManager {
         // 如果所有歌曲都播放过了，重置
         if (this.randomPlayed.size >= len) {
           this.randomPlayed = new Set();
+          // 新一轮临时歌手队列不要立刻重复上一首。
+          if (len > 1 && this.playlistId < 0 && this.tempPlaylistName.startsWith('歌手: ')) {
+            this.randomPlayed.add(this.currentIndex);
+          }
         }
 
         // 找到未播放的歌曲
