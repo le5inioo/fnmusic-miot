@@ -91,6 +91,24 @@ test('未指定歌曲时允许推断歌手，精确歌名优先，指定单曲�
   assert.deepEqual(await play('播放孙燕姿的遇见'), [2]);
 });
 
+test('洛雪音源的中英文艺名按完整中文名匹配，保留合唱并排除相似名字', async () => {
+  const rows = [
+    'G.E.M.邓紫棋', '林俊杰、G.E.M. 邓紫棋', '邓紫棋（G.E.M.）',
+    '小邓紫棋', '邓紫棋翻唱', 'G.E.M.小邓紫棋',
+  ].map((artist, id) => ({ ...tracks[0], artist, id, title: '[lx-tx] 曲目' + id }));
+  for (const query of ['播放邓紫棋的歌', '播放歌手邓紫棋', '我想听邓紫棋',
+    '播放邓紫棋歌手的歌曲', '播放邓紫棋这位歌手的歌']) {
+    const calls = await play(query, rows);
+    assert.equal(calls.length, 1, query);
+    assert.ok(Array.isArray(calls[0]), query);
+    const [ids, start, mode] = calls[0];
+    assert.deepEqual(ids, [0, 1, 2], query);
+    assert.ok(start >= 0 && start < ids.length);
+    assert.equal(mode, 'random');
+  }
+  assert.deepEqual(await play('播放歌手邓紫棋', rows.slice(3)), ['not found']);
+});
+
 test('两首歌的临时歌手队列跨轮次不连着重复', () => {
   const player = Object.assign(Object.create(PlaylistManager.prototype), {
     songs: tracks.slice(0, 2), currentIndex: 0, playMode: 'random', randomPlayed: new Set(),

@@ -87,6 +87,16 @@ function titleKey(title: string): string {
   return searchKey(String(title ?? '').replace(/^\s*\[lx-[^\]]+\]\s*/i, ''));
 }
 
+function matchesArtistCredit(credit: string, key: string): boolean {
+  const full = searchKey(credit);
+  if (full === key) return true;
+  // 洛雪音源可能返回 G.E.M.邓紫棋、邓紫棋（G.E.M.）等署名。
+  // 仅去掉首尾英文艺名，中文部分仍须完整匹配。
+  if (!/^\p{Script=Han}{2,}$/u.test(key)) return false;
+  const pair = full.match(/^(?:[a-z]{2,}\(?(\p{Script=Han}{2,})\)?|(\p{Script=Han}{2,})\(?[a-z]{2,}\)?)$/u);
+  return !!pair && (pair[1] || pair[2]) === key;
+}
+
 function artistTracks(rows: LibraryTrack[], artist: string): LibraryTrack[] {
   const key = searchKey(artist);
   if (!key) return [];
@@ -94,7 +104,7 @@ function artistTracks(rows: LibraryTrack[], artist: string): LibraryTrack[] {
   for (const song of rows) {
     if (!song?.url || !song.artist) continue;
     const credits = song.artist.split(/\s*(?:、|[,，;；/&＆|+]|\bfeat\b\.?|\bft\b\.?)\s*/i);
-    if (searchKey(song.artist) !== key && !credits.some(name => searchKey(name) === key)) continue;
+    if (searchKey(song.artist) !== key && !credits.some(name => matchesArtistCredit(name, key))) continue;
     const title = titleKey(song.title);
     if (!title || /伴奏|纯音乐|instrumental|karaoke/i.test(title)) continue;
     const previous = tracks.get(title);
@@ -865,11 +875,12 @@ export class MusicCommandService {
     const artist = commands.find(cmd => cmd.enabled && cmd.type === 'play_artist');
     // 先保留控制、自定义歌单等指令。跳字匹配可能把「播放孙燕姿的歌曲」
     // 吃成「播放歌曲」+ 空参数，因此必须从原句提取歌手。
-    if (artist && (!configured || configured.command.type === 'play_song' || configured.command.type === 'set_play_mode')) {
+    const fuzzyArtist = configured?.command.type === 'play_artist' && !query.includes(configured.keyword);
+    if (artist && (!configured || fuzzyArtist || configured.command.type === 'play_song' || configured.command.type === 'set_play_mode')) {
       const text = decodeMojibake(query).trim()
         .replace(/^(?:小爱同学[，, ]*)?(?:请你?|麻烦你)?(?:帮我|给我)?/u, '')
         .replace(/[，。！？!?,\s]+$/u, '');
-      const match = text.match(/^((?:随机|顺序|循环)?播放|放几首|放点|放|我想听|我要听|想听|来几首|来点|听听)(.{1,32}?)的(?:全部|所有|热门|经典)?(?:歌曲|歌儿?|音乐|曲子)(?:吧|好吗)?$/u);
+      const match = text.match(/^((?:随机|顺序|循环)?播放|放几首|放点|放|我想听|我要听|想听|来几首|来点|听听)(.{1,32}?)(?:这位歌手|歌手)?的(?:全部|所有|热门|经典)?(?:歌曲|歌儿?|音乐|曲子)(?:吧|好吗)?$/u);
       if (match && match[2].trim() && !/^(?:歌单|列表|歌曲|音乐|收藏|喜欢|我的)/u.test(match[2])) {
         return { command: artist, keyword: match[1], argument: match[2].trim() };
       }
